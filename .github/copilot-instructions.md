@@ -1,10 +1,9 @@
 # Copilot instructions for ngx-translate-routes
 
-This is an Angular 22 workspace (library peer floor: Angular >= 18) built with pnpm. Three projects:
+This is an Angular 22 workspace (library peer floor: Angular >= 18) built with pnpm. Two projects:
 
 - `projects/ngx-translate-routes/` — the published library. Two entry points: the root (`ngx-translate-routes`) and a secondary one at `ssr/` (`ngx-translate-routes/ssr`) for SSR-only route registration.
-- `projects/ngx-translate-routes-showcase/` — a client-side-only demo app; deliberately uses `NgModule`-based, non-standalone components (`standalone: false`) to keep exercising the deprecated `NgxTranslateRoutesModule.forRoot()` path. Not published.
-- `projects/ngx-translate-routes-ssr-showcase/` — an SSR demo app using standalone components and `provideNgxTranslateRoutesSsr()`. Not published.
+- `projects/ngx-translate-routes-showcase/` — the single demo app (standalone components). Not published. It builds in two modes from the same code: SSR by default (`provideNgxTranslateRoutesSsr()`), and client-only with the `client` configuration (`provideNgxTranslateRoutes()`), which swaps `src/app/rendering.providers.ts` for `rendering.providers.client.ts` via `fileReplacements`. Keep mode-specific providers in those two files only; everything else is shared. The docs live demo is the `client` build.
 
 ## Architecture
 
@@ -17,7 +16,7 @@ This is an Angular 22 workspace (library peer floor: Angular >= 18) built with p
 ## Testing
 
 - Tests run on Vitest via `@angular/build:unit-test`, not Karma — `pnpm test:prod` runs the library's suite (`projects/ngx-translate-routes`, including `ssr/**/*.spec.ts`) with coverage.
-- `pnpm lint` lints the library; `pnpm lint:showcases` lints both demo apps separately.
+- `pnpm lint` lints the library; `pnpm lint:showcase` and `pnpm test:showcase` lint and test the demo app.
 
 ## Conventions
 

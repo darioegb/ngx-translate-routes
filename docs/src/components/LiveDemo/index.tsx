@@ -5,7 +5,7 @@ import { useColorMode } from '@docusaurus/theme-common'
 import styles from './styles.module.css'
 
 const REPO_URL =
-  'https://github.com/darioegb/ngx-translate-routes/tree/main/projects/ngx-translate-routes-ssr-showcase'
+  'https://github.com/darioegb/ngx-translate-routes/tree/main/projects/ngx-translate-routes-showcase'
 
 /** Must match THEME_MESSAGE_TYPE in the showcase's theme.service.ts. */
 const THEME_MESSAGE_TYPE = 'ngx-translate-routes-theme'

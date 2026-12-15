@@ -470,33 +470,28 @@ With this configuration:
 
 ## Test
 
-To test the library, you can use the following showcase projects:
+The repository includes a showcase app (`projects/ngx-translate-routes-showcase`) that runs in two modes from the same code:
 
-- **Ngx-translate-routes-showcase**: This project demonstrates the usage of the library in a standard Angular application.
-- **Ngx-translate-routes-ssr-showcase**: This project demonstrates the usage of the library in an Angular application with server-side rendering (SSR).
+- **SSR** (default): uses `provideNgxTranslateRoutesSsr()` from `ngx-translate-routes/ssr`.
+- **Client-only**: uses `provideNgxTranslateRoutes()`, with no server and no hydration.
 
-### Running the Projects
+### Running the showcase
 
 1. Clone the repository and navigate to the project directory.
-2. Install the dependencies by running:
+2. Install the dependencies:
 
 ```bash
-npm install
+pnpm install
 ```
 
-3. To run the standard showcase project, navigate to the `ngx-translate-routes-showcase` directory and execute:
+3. Start the showcase:
 
 ```bash
-ng serve
+pnpm start          # SSR
+pnpm start:client   # client-only
 ```
 
-4. To run the SSR showcase project, navigate to the `ngx-translate-routes-ssr-showcase` directory and execute:
-
-```bash
-npm run dev:ssr
-```
-
-These commands will start the respective projects, and you can view them in your browser at `http://localhost:4200`.
+Then open `http://localhost:4200`.
 
 ## License
 

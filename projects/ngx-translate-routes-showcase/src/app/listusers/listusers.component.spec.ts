@@ -1,4 +1,4 @@
-import { waitForAsync, ComponentFixture, TestBed } from '@angular/core/testing'
+import { ComponentFixture, TestBed } from '@angular/core/testing'
 
 import { ListusersComponent } from './listusers.component'
 
@@ -6,11 +6,11 @@ describe('ListusersComponent', () => {
   let component: ListusersComponent
   let fixture: ComponentFixture<ListusersComponent>
 
-  beforeEach(waitForAsync(() => {
-    TestBed.configureTestingModule({
-      declarations: [ListusersComponent],
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ListusersComponent],
     }).compileComponents()
-  }))
+  })
 
   beforeEach(() => {
     fixture = TestBed.createComponent(ListusersComponent)

@@ -26,6 +26,8 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Run linting
         run: pnpm lint
+      - name: Lint showcase
+        run: pnpm lint:showcase
 
   test_unit:
     runs-on: ubuntu-latest
@@ -37,6 +39,12 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Run unit tests
         run: pnpm test:prod
+      - name: Test showcase
+        run: pnpm test:showcase
+      - name: Build showcase (SSR and client-only)
+        run: |
+          pnpm ng build ngx-translate-routes-showcase
+          pnpm ng build ngx-translate-routes-showcase -c production,client
       - name: Upload coverage
         uses: actions/upload-artifact@v4
         if: success()
