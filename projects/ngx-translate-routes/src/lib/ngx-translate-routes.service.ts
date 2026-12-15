@@ -8,7 +8,7 @@ import {
   Route,
   LoadChildrenCallback,
 } from '@angular/router'
-import { filter, skip } from 'rxjs/operators'
+import { filter } from 'rxjs/operators'
 import { Observable, Subject } from 'rxjs'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { RoutePath } from './ngx-translate-routes.interfaces'
@@ -35,9 +35,26 @@ export class NgxTranslateRoutesService {
   readonly languageChange$: Observable<void> =
     this._languageChange.asObservable()
 
+  /**
+   * Set once the initial navigation's translation has finished. Language changes
+   * before that belong to the app's bootstrap (e.g. `translate.use(savedLang)` in a
+   * component, or the language the URL carries) and the initial translation already
+   * applies them. Handling them would run `handleLanguageChange()` mid-bootstrap,
+   * which clears the stored translated paths and breaks back/forward after a reload.
+   */
+  private _initialTranslationDone = false
+  /** Language the current URL and title were last translated with. */
+  private _lastAppliedLang: string | null = null
+
   constructor() {
     this.translate.onLangChange
-      .pipe(skip(1), takeUntilDestroyed(this._destroyRef))
+      .pipe(
+        filter(
+          ({ lang }) =>
+            this._initialTranslationDone && lang !== this._lastAppliedLang,
+        ),
+        takeUntilDestroyed(this._destroyRef),
+      )
       .subscribe(() => {
         this.helperService.clearTranslationCache()
         this.handleLanguageChange()
@@ -215,7 +232,9 @@ export class NgxTranslateRoutesService {
         if (event instanceof NavigationStart) {
           this.handleNavigationStart(event, lastRoute || false)
         } else {
-          this.checkConfigValueAndMakeTranslations()
+          this.checkConfigValueAndMakeTranslations().finally(() => {
+            this._initialTranslationDone = true
+          })
         }
       })
   }
@@ -265,6 +284,7 @@ export class NgxTranslateRoutesService {
     }
 
     await Promise.all(promises)
+    this._lastAppliedLang = this.translate.getCurrentLang()
   }
 
   /* istanbul ignore next - Language change handling with path restoration */

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest'
 import { provideNgxTranslateRoutes } from './ngx-translate-routes.providers'
 import { provideNgxTranslateRoutesSsr } from '../../ssr/providers'
 import { provideHttpClientTesting } from '@angular/common/http/testing'
@@ -12,7 +13,7 @@ import {
 } from '@angular/router'
 import { LangChangeEvent, TranslateService } from '@ngx-translate/core'
 
-import { ReplaySubject } from 'rxjs'
+import { ReplaySubject, Subject } from 'rxjs'
 import { of } from 'rxjs/internal/observable/of'
 import { DOCUMENT, Location } from '@angular/common'
 import { TRANSLATIONS } from '../test'
@@ -319,43 +320,48 @@ describe('NgxTranslateRoutesService', () => {
     it('should be created', () => {
       expect(service).toBeTruthy()
     })
-
-    it('checkConfigValueAndMakeTranslations should be called when the language changes', () => {
-      vi.spyOn(service, 'checkConfigValueAndMakeTranslations')
-      eventSubject.next({ lang: 'en', translations: {} })
-      eventSubject.next({ lang: 'es', translations: {} })
-      fakeTranslate.onLangChange.subscribe((newLang) => {
-        expect(newLang.lang).toEqual('es')
-        expect(service.checkConfigValueAndMakeTranslations).toHaveBeenCalled()
-      })
-    })
   })
 
-  describe('NgxTranslateRoutesService constructor', () => {
+  describe('NgxTranslateRoutesService language changes', () => {
     let service: NgxTranslateRoutesService
+    let langChange: Subject<LangChangeEvent>
+    let routerEvents: Subject<unknown>
+    let currentLang: string
+    let config: { onLanguageChange: Mock<() => void> }
 
-    const eventSubject = new ReplaySubject<LangChangeEvent>(1)
-
-    const fakeTranslate = {
-      onLangChange: eventSubject.asObservable(),
-      use: vi.fn(),
-      getFallbackLang: () => 'en',
-      getCurrentLang: () => 'en',
-      getLangs: () => [],
-      getTranslations: () => ({}),
-      get: vi.fn().mockReturnValue(of('translatedPath')),
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 50))
+    const changeLang = async (lang: string) => {
+      currentLang = lang
+      langChange.next({ lang, translations: {} })
+      await flush()
     }
-    const config = {
-      onLanguageChange: vi.fn(),
+    const finishInitialNavigation = async () => {
+      routerEvents.next(new NavigationEnd(1, '/', '/'))
+      await flush()
     }
 
     beforeEach(() => {
+      langChange = new Subject<LangChangeEvent>()
+      routerEvents = new Subject<unknown>()
+      currentLang = 'en'
+      config = { onLanguageChange: vi.fn<() => void>() }
+
+      const fakeTranslate = {
+        onLangChange: langChange.asObservable(),
+        use: vi.fn(),
+        getFallbackLang: () => 'en',
+        getCurrentLang: () => currentLang,
+        getLangs: () => [],
+        getTranslations: () => ({}),
+        get: vi.fn().mockReturnValue(of('translatedPath')),
+      }
+
       TestBed.configureTestingModule({
         providers: [
           provideNgxTranslateRoutes(config),
           {
             provide: Router,
-            useValue: createRouterMock([], '/'),
+            useValue: createRouterMock([], '/', routerEvents),
           },
           {
             provide: ActivatedRoute,
@@ -380,26 +386,70 @@ describe('NgxTranslateRoutesService', () => {
       service.init()
     })
 
-    it('should call config.onLanguageChange when default language changes', async () => {
-      eventSubject.next({ lang: 'en', translations: {} })
+    it('should ignore language changes made while the app bootstraps', async () => {
+      const spy = vi.spyOn(service, 'checkConfigValueAndMakeTranslations')
 
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      eventSubject.next({ lang: 'es', translations: {} })
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await changeLang('es')
 
-      expect(config.onLanguageChange).toHaveBeenCalled()
+      expect(spy).not.toHaveBeenCalled()
+      expect(config.onLanguageChange).not.toHaveBeenCalled()
+    })
+
+    it('should ignore language changes that arrive while the initial translation runs', async () => {
+      // Reload case: the app restores the saved language (translate.use) while the
+      // first NavigationEnd is still being translated. Handling it would clear the
+      // stored translated paths and break back/forward navigation.
+      const helper = TestBed.inject(NgxTranslateRoutesHelperService)
+      let finishTranslation!: () => void
+      vi.spyOn(helper, 'translateRoute').mockReturnValue(
+        new Promise<void>((resolve) => (finishTranslation = resolve)),
+      )
+      await finishInitialNavigation()
+      const spy = vi.spyOn(service, 'checkConfigValueAndMakeTranslations')
+
+      await changeLang('es')
+      finishTranslation()
+      await flush()
+
+      expect(spy).not.toHaveBeenCalled()
+      expect(config.onLanguageChange).not.toHaveBeenCalled()
+    })
+
+    it('should handle the first language change after the initial navigation', async () => {
+      await finishInitialNavigation()
+      const spy = vi.spyOn(service, 'checkConfigValueAndMakeTranslations')
+
+      await changeLang('es')
+
+      expect(spy).toHaveBeenCalledTimes(1)
+    })
+
+    it('should ignore a change to the language the URL is already translated with', async () => {
+      await finishInitialNavigation()
+      const spy = vi.spyOn(service, 'checkConfigValueAndMakeTranslations')
+
+      await changeLang('en')
+
+      expect(spy).not.toHaveBeenCalled()
+    })
+
+    it('should call config.onLanguageChange when the language changes', async () => {
+      await finishInitialNavigation()
+
+      await changeLang('es')
+
+      expect(config.onLanguageChange).toHaveBeenCalledTimes(1)
     })
 
     it('should emit on languageChange$ when the language changes', async () => {
+      await finishInitialNavigation()
       const emissions: void[] = []
       service.languageChange$.subscribe(() => emissions.push(undefined))
 
-      eventSubject.next({ lang: 'en', translations: {} })
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      eventSubject.next({ lang: 'es', translations: {} })
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await changeLang('es')
+      await changeLang('en')
 
-      expect(emissions.length).toBeGreaterThan(0)
+      expect(emissions.length).toBe(2)
     })
   })
 
