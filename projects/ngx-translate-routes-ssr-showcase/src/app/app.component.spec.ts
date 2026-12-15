@@ -1,33 +1,21 @@
 import { TestBed } from '@angular/core/testing'
 import { AppComponent } from './app.component'
 import {
-  HttpClient,
   provideHttpClient,
   withInterceptorsFromDi,
   withXhr,
 } from '@angular/common/http'
-import { TranslateModule, TranslateLoader } from '@ngx-translate/core'
 import { provideRouter } from '@angular/router'
-import { httpLoaderFactory } from './app.config'
+import { translateProviders } from './app.config'
 
 describe('AppComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [
-        AppComponent,
-        TranslateModule.forRoot({
-          defaultLanguage: 'en',
-          useDefaultLang: true,
-          loader: {
-            provide: TranslateLoader,
-            useFactory: httpLoaderFactory,
-            deps: [HttpClient],
-          },
-        }),
-      ],
+      imports: [AppComponent],
       providers: [
         provideRouter([]),
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
+        translateProviders,
       ],
     }).compileComponents()
   })

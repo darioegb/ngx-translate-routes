@@ -2,13 +2,12 @@ import { BrowserModule } from '@angular/platform-browser'
 import { NgModule } from '@angular/core'
 import { AppRoutingModule } from './app-routing.module'
 import {
-  HttpClient,
   provideHttpClient,
   withInterceptorsFromDi,
   withXhr,
 } from '@angular/common/http'
-import { TranslateModule, TranslateLoader } from '@ngx-translate/core'
-import { TranslateHttpLoader } from '@ngx-translate/http-loader'
+import { provideTranslateService } from '@ngx-translate/core'
+import { provideTranslateHttpLoader } from '@ngx-translate/http-loader'
 import { FormsModule } from '@angular/forms'
 
 import { AppComponent } from './app.component'
@@ -19,8 +18,13 @@ import { MyaccountComponent } from './myaccount/myaccount.component'
 import { NgxTranslateRoutesModule } from 'projects/ngx-translate-routes/src/public-api'
 import { NotFoundComponent } from './not-found/not-found.component'
 
-export const httpLoaderFactory = (http: HttpClient) =>
-  new TranslateHttpLoader(http)
+export const translateProviders = provideTranslateService({
+  fallbackLang: 'en',
+  loader: provideTranslateHttpLoader({
+    prefix: '/assets/i18n/',
+    suffix: '.json',
+  }),
+})
 
 @NgModule({
   declarations: [
@@ -36,20 +40,14 @@ export const httpLoaderFactory = (http: HttpClient) =>
     BrowserModule,
     AppRoutingModule,
     FormsModule,
-    TranslateModule.forRoot({
-      defaultLanguage: 'en',
-      useDefaultLang: true,
-      loader: {
-        provide: TranslateLoader,
-        useFactory: httpLoaderFactory,
-        deps: [HttpClient],
-      },
-    }),
     NgxTranslateRoutesModule.forRoot({
       enableLanguageInPath: true,
       includeDefaultLanguageInPath: true,
     }),
   ],
-  providers: [provideHttpClient(withXhr(), withInterceptorsFromDi())],
+  providers: [
+    provideHttpClient(withXhr(), withInterceptorsFromDi()),
+    translateProviders,
+  ],
 })
 export class AppModule {}

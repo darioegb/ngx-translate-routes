@@ -1760,7 +1760,7 @@ describe('NgxTranslateRoutesHelperService', () => {
             tick(300) // Even longer wait for translation to fully settle
 
             // Verify translation service state before proceeding
-            const currentLang = translate.currentLang
+            const currentLang = translate.getCurrentLang()
             if (currentLang) {
               // Sequential calls with error handling
               try {
@@ -2575,7 +2575,7 @@ describe('NgxTranslateRoutesHelperService', () => {
 
     it('should return true in isLanguageCode when segment is valid language', () => {
       // Branch: segment está en la lista de idiomas disponibles
-      // translate.langs contiene ['en', 'es'] después de usar setTranslation
+      // translate.getLangs() contiene ['en', 'es'] después de usar setTranslation
       const result = service['isLanguageCode']('en')
       expect(result).toBe(true)
     })
@@ -2638,10 +2638,9 @@ describe('NgxTranslateRoutesHelperService', () => {
       expect(result[0].path).toBe('about')
     }))
 
-    it('should use config availableLanguages when translate.langs is empty', fakeAsync(() => {
-      const translate = TestBed.inject(TranslateService) as any
-      translate.langs = []
-      translate.store = { translations: {} }
+    it('should use config availableLanguages when translate.getLangs() is empty', fakeAsync(() => {
+      const translate = TestBed.inject(TranslateService)
+      vi.spyOn(translate, 'getLangs').mockReturnValue([])
 
       const result = service['getAvailableLanguages']()
       expect(result).toContain('en')

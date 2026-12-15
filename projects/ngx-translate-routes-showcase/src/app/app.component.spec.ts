@@ -1,5 +1,4 @@
 import {
-  HttpClient,
   provideHttpClient,
   withInterceptorsFromDi,
   withXhr,
@@ -8,9 +7,8 @@ import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core'
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing'
 import { FormsModule } from '@angular/forms'
 import { RouterModule } from '@angular/router'
-import { TranslateModule, TranslateLoader } from '@ngx-translate/core'
 import { AppComponent } from './app.component'
-import { httpLoaderFactory } from './app.module'
+import { translateProviders } from './app.module'
 import { ActivatedRoute } from '@angular/router'
 import { of } from 'rxjs'
 
@@ -21,19 +19,7 @@ describe('AppComponent', () => {
     TestBed.configureTestingModule({
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
       declarations: [AppComponent],
-      imports: [
-        RouterModule.forRoot([]),
-        TranslateModule.forRoot({
-          defaultLanguage: 'en',
-          useDefaultLang: true,
-          loader: {
-            provide: TranslateLoader,
-            useFactory: httpLoaderFactory,
-            deps: [HttpClient],
-          },
-        }),
-        FormsModule,
-      ],
+      imports: [RouterModule.forRoot([]), FormsModule],
       providers: [
         {
           provide: ActivatedRoute,
@@ -47,6 +33,7 @@ describe('AppComponent', () => {
           },
         },
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
+        translateProviders,
       ],
     }).compileComponents()
   }))

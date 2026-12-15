@@ -32,7 +32,7 @@ export class AppComponent implements OnInit {
 
   ngOnInit(): void {
     const lang = localStorage.getItem('lang')
-    this.language = lang ? lang : this.translate.defaultLang
+    this.language = lang ?? this.translate.getFallbackLang() ?? 'en'
     this.translate.use(this.language)
   }
 

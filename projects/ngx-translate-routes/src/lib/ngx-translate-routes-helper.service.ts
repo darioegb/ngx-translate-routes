@@ -35,19 +35,35 @@ export class NgxTranslateRoutesHelperService {
     )
   }
 
+  private get currentLang(): string | null {
+    return this.translate.getCurrentLang()
+  }
+
+  private get fallbackLang(): string | null {
+    return this.translate.getFallbackLang()
+  }
+
   private getAvailableLanguages(): string[] {
-    let languages = this.translate.langs?.length
-      ? this.translate.langs
-      : Object.keys(this.translate.store.translations).filter(
-          (lang) => lang !== 'undefined',
-        )
+    const languages = this.translate.getLangs()
 
     /* istanbul ignore next */
     if (!languages.length) {
-      languages = this.config.availableLanguages || ['en']
+      return this.config.availableLanguages || ['en']
     }
 
-    return languages
+    return [...languages]
+  }
+
+  private getRouteTranslations(
+    lang: string,
+    routePrefix: string,
+  ): Record<string, unknown> | undefined {
+    const translations = this.translate.getTranslations(lang) as
+      Record<string, unknown> | undefined
+    const routes = translations?.[routePrefix]
+    return routes && typeof routes === 'object'
+      ? (routes as Record<string, unknown>)
+      : undefined
   }
 
   clearTranslationCache(): void {
@@ -91,7 +107,7 @@ export class NgxTranslateRoutesHelperService {
     } else if (routeTitle) {
       await this.ensureCorrectLanguage()
 
-      const cacheKey = `${this.translate.currentLang}:${this._computedConfig.titlePrefixDot}${routeTitle}`
+      const cacheKey = `${this.currentLang}:${this._computedConfig.titlePrefixDot}${routeTitle}`
       appTitle = await this.getCachedTranslation(
         cacheKey,
         `${this._computedConfig.titlePrefixDot}${routeTitle}`,
@@ -127,10 +143,9 @@ export class NgxTranslateRoutesHelperService {
     if (
       detectedLang &&
       this.getAvailableLanguages().includes(detectedLang) &&
-      this.translate.currentLang !== detectedLang
+      this.currentLang !== detectedLang
     ) {
-      this.translate.use(detectedLang)
-      await firstValueFrom(this.translate.getTranslation(detectedLang))
+      await firstValueFrom(this.translate.use(detectedLang))
       this._translationCache.clear()
     }
   }
@@ -144,15 +159,14 @@ export class NgxTranslateRoutesHelperService {
 
     const routePrefix = this.config.routePrefix || 'routes'
     const languages = this.getAvailableLanguages().filter(
-      (lang) => lang !== this.translate.defaultLang,
+      (lang) => lang !== this.fallbackLang,
     )
     const [firstSegment, secondSegment] = urlSegments
 
     await this.loadMissingTranslations(languages, routePrefix)
 
     for (const lang of languages) {
-      const translations =
-        this.translate.store.translations[lang]?.[routePrefix]
+      const translations = this.getRouteTranslations(lang, routePrefix)
       if (!translations) continue
 
       const matchedLang = this.findLanguageMatch(
@@ -173,12 +187,12 @@ export class NgxTranslateRoutesHelperService {
     routePrefix: string,
   ): Promise<void> {
     const missingLangs = languages.filter(
-      (lang) => !this.translate.store.translations[lang]?.[routePrefix],
+      (lang) => !this.getRouteTranslations(lang, routePrefix),
     )
     if (missingLangs.length) {
       await Promise.all(
         missingLangs.map((lang) =>
-          firstValueFrom(this.translate.getTranslation(lang)),
+          firstValueFrom(this.translate.reloadLang(lang)),
         ),
       )
     }
@@ -241,8 +255,7 @@ export class NgxTranslateRoutesHelperService {
 
     const urlSegments = this.parseUrlSegments(url)
     const routePrefix = this.config.routePrefix || 'routes'
-    const translations =
-      this.translate.store.translations[lang]?.[routePrefix] || {}
+    const translations = this.getRouteTranslations(lang, routePrefix) ?? {}
     const [firstSegment, secondSegment] = urlSegments
 
     return this.findOriginalPath(
@@ -402,10 +415,10 @@ export class NgxTranslateRoutesHelperService {
     /* istanbul ignore if */
     if (this.shouldAddLanguageToPath()) {
       /* istanbul ignore if */
-      if (this.translate.currentLang) {
+      if (this.currentLang) {
         routeUrl = this._langRegex.test(this.router.url)
           ? routeUrl
-          : `/${this.translate.currentLang}${routeUrl}`
+          : `/${this.currentLang}${routeUrl}`
       }
     }
 
@@ -435,7 +448,7 @@ export class NgxTranslateRoutesHelperService {
     return (
       Object.keys(queryParams).length > 0 &&
       this.config.enableQueryParamsTranslate === true &&
-      this.translate.currentLang !== this.translate.defaultLang
+      this.currentLang !== this.fallbackLang
     )
   }
 
@@ -443,7 +456,7 @@ export class NgxTranslateRoutesHelperService {
     const { enableLanguageInPath, includeDefaultLanguageInPath } = this.config
     return (
       enableLanguageInPath === true &&
-      (this.translate.currentLang !== this.translate.defaultLang ||
+      (this.currentLang !== this.fallbackLang ||
         includeDefaultLanguageInPath === true)
     )
   }
@@ -535,7 +548,7 @@ export class NgxTranslateRoutesHelperService {
   }
 
   private async getTranslatedPath(subPath: string): Promise<string> {
-    const cacheKey = `${this.translate.currentLang}:${this._computedConfig.routePrefixDot}${subPath}`
+    const cacheKey = `${this.currentLang}:${this._computedConfig.routePrefixDot}${subPath}`
     return this.getCachedTranslation(
       cacheKey,
       `${this._computedConfig.routePrefixDot}${subPath}`,

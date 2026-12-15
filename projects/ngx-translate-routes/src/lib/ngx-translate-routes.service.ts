@@ -50,7 +50,7 @@ export class NgxTranslateRoutesService {
     if (!url || url === '/') return
 
     const cleanUrl = url.split('?')[0]
-    const defaultLangPrefix = `/${this.translate.defaultLang}`
+    const defaultLangPrefix = `/${this.translate.getFallbackLang()}`
 
     if (
       this.config.includeDefaultLanguageInPath &&
