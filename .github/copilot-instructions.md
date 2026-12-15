@@ -1,6 +1,6 @@
 # Copilot instructions for ngx-translate-routes
 
-This is an Angular 22 workspace (library peer floor: Angular >= 18) built with pnpm. Two projects:
+This is an Angular 22 workspace (library peer floor: Angular >= 21, `@ngx-translate/core` >= 18) built with pnpm. Two projects:
 
 - `projects/ngx-translate-routes/` — the published library. Two entry points: the root (`ngx-translate-routes`) and a secondary one at `ssr/` (`ngx-translate-routes/ssr`) for SSR-only route registration.
 - `projects/ngx-translate-routes-showcase/` — the single demo app (standalone components). Not published. It builds in two modes from the same code: SSR by default (`provideNgxTranslateRoutesSsr()`), and client-only with the `client` configuration (`provideNgxTranslateRoutes()`), which swaps `src/app/rendering.providers.ts` for `rendering.providers.client.ts` via `fileReplacements`. Keep mode-specific providers in those two files only; everything else is shared. The docs live demo is the `client` build.
@@ -11,7 +11,8 @@ This is an Angular 22 workspace (library peer floor: Angular >= 18) built with p
 - `NgxTranslateRoutesHelperService` does the actual translation work (route paths, titles, query params) against `TranslateService`, with an in-memory `_translationCache` keyed by `lang:key` that's cleared whenever the language changes.
 - `NgxTranslateRoutesStateService` abstracts where translated-path state lives: `TransferState` on the server (so it survives the SSR → browser handoff), then `localStorage` or cookies in the browser depending on `config.cacheMethod`.
 - Config flows through the `NGX_TRANSLATE_ROUTES_CONFIG` injection token, merged with `DEFAULT_CONFIG` in `provideNgxTranslateRoutes()`. `enableSsrRouteTranslation` is rejected at runtime there (throws) since v3 — SSR support only comes from `provideNgxTranslateRoutesSsr()` in the secondary entry point, which forces that flag on. Don't reintroduce SSR config knobs into the root entry point.
-- `NgxTranslateRoutesModule` is deprecated but kept working — it forwards to the same `NgxTranslateRoutesService.init()`. Don't add anything to it that only the SSR path needs.
+- There is no `NgModule` API (removed in v4): registration is only through `provideNgxTranslateRoutes()` / `provideNgxTranslateRoutesSsr()`, which run `init()` from `provideAppInitializer`.
+- ngx-translate is read only through its public API (`getCurrentLang()`, `getFallbackLang()`, `getLangs()`, `getTranslations()`, `use()`, `reloadLang()`); `TranslateService.store` is protected and `currentLang` is a signal in v18.
 
 ## Testing
 

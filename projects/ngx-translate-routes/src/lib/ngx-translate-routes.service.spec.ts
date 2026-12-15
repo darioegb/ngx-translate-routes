@@ -1,3 +1,5 @@
+import { provideNgxTranslateRoutes } from './ngx-translate-routes.providers'
+import { provideNgxTranslateRoutesSsr } from '../../ssr/providers'
 import { provideHttpClientTesting } from '@angular/common/http/testing'
 import { TestBed, fakeAsync, tick } from '@angular/core/testing'
 import { Title } from '@angular/platform-browser'
@@ -14,7 +16,6 @@ import { ReplaySubject } from 'rxjs'
 import { of } from 'rxjs/internal/observable/of'
 import { DOCUMENT, Location } from '@angular/common'
 import { TRANSLATIONS } from '../test'
-import { NgxTranslateRoutesModule } from './ngx-translate-routes.module'
 import { NgxTranslateRoutesService } from './ngx-translate-routes.service'
 import { NgxTranslateRoutesHelperService } from './ngx-translate-routes-helper.service'
 import {
@@ -39,8 +40,8 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot()],
         providers: [
+          provideNgxTranslateRoutes(),
           _ts.envProvider,
           {
             provide: Router,
@@ -89,8 +90,8 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot()],
         providers: [
+          provideNgxTranslateRoutes(),
           _ts.envProvider,
           {
             provide: Router,
@@ -157,13 +158,10 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'es')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
+        providers: [
+          provideNgxTranslateRoutes({
             enableQueryParamsTranslate: true,
           }),
-        ],
-        providers: [
           _ts.envProvider,
           {
             provide: Router,
@@ -223,14 +221,11 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
+        providers: [
+          provideNgxTranslateRoutes({
             enableRouteTranslate: false,
             enableTitleTranslate: false,
           }),
-        ],
-        providers: [
           _ts.envProvider,
           {
             provide: Router,
@@ -283,13 +278,11 @@ describe('NgxTranslateRoutesService', () => {
 
     beforeEach(() => {
       TestBed.configureTestingModule({
-        imports: [
-          NgxTranslateRoutesModule.forRoot({
+        providers: [
+          provideNgxTranslateRoutes({
             enableRouteTranslate: false,
             enableTitleTranslate: false,
           }),
-        ],
-        providers: [
           {
             provide: Router,
             useValue: {
@@ -358,8 +351,8 @@ describe('NgxTranslateRoutesService', () => {
 
     beforeEach(() => {
       TestBed.configureTestingModule({
-        imports: [NgxTranslateRoutesModule.forRoot(config)],
         providers: [
+          provideNgxTranslateRoutes(config),
           {
             provide: Router,
             useValue: createRouterMock([], '/'),
@@ -424,8 +417,8 @@ describe('NgxTranslateRoutesService', () => {
       const locationMock = createLocationMock('/test')
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot(config)],
         providers: [
+          provideNgxTranslateRoutes(config),
           _ts.envProvider,
           {
             provide: Router,
@@ -473,8 +466,8 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot()],
         providers: [
+          provideNgxTranslateRoutes(),
           _ts.envProvider,
           {
             provide: Router,
@@ -520,8 +513,8 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot(config)],
         providers: [
+          provideNgxTranslateRoutes(config),
           _ts.envProvider,
           {
             provide: Router,
@@ -557,8 +550,8 @@ describe('NgxTranslateRoutesService', () => {
       TestBed.resetTestingModule()
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot(config)],
         providers: [
+          provideNgxTranslateRoutes(config),
           _ts.envProvider,
           {
             provide: Router,
@@ -598,8 +591,8 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot(config)],
         providers: [
+          provideNgxTranslateRoutes(config),
           _ts.envProvider,
           {
             provide: Router,
@@ -636,11 +629,8 @@ describe('NgxTranslateRoutesService', () => {
       TestBed.resetTestingModule()
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot(updatedConfig),
-        ],
         providers: [
+          provideNgxTranslateRoutes(updatedConfig),
           _ts.envProvider,
           {
             provide: Router,
@@ -677,15 +667,11 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
-            enableSsrRouteTranslation: true,
+        providers: [
+          provideNgxTranslateRoutesSsr({
             availableLanguages: ['en', 'es'],
             enableLanguageInPath: true,
           }),
-        ],
-        providers: [
           _ts.envProvider,
           {
             provide: Router,
@@ -776,15 +762,12 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
+        providers: [
+          provideNgxTranslateRoutes({
             enableRouteTranslate: true,
             enableTitleTranslate: true,
             enableLanguageInPath: true,
           }),
-        ],
-        providers: [
           _ts.envProvider,
           {
             provide: Router,
@@ -876,14 +859,11 @@ describe('NgxTranslateRoutesService', () => {
 
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
+        providers: [
+          provideNgxTranslateRoutes({
             enableRouteTranslate: true,
             enableTitleTranslate: true,
           }),
-        ],
-        providers: [
           _ts.envProvider,
           {
             provide: Router,
@@ -969,16 +949,13 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
+        providers: [
+          provideNgxTranslateRoutes({
             enableRouteTranslate: true,
             enableTitleTranslate: true,
             enableQueryParamsTranslate: true,
             enableLanguageInPath: true,
           }),
-        ],
-        providers: [
           _ts.envProvider,
           {
             provide: Router,
@@ -1042,18 +1019,14 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
+        providers: [
+          provideNgxTranslateRoutesSsr({
             enableRouteTranslate: true,
             enableTitleTranslate: true,
             enableQueryParamsTranslate: true,
             enableLanguageInPath: true,
             availableLanguages: ['en', 'es'],
-            enableSsrRouteTranslation: true,
           }),
-        ],
-        providers: [
           _ts.envProvider,
           {
             provide: Router,
@@ -1230,14 +1203,11 @@ describe('NgxTranslateRoutesService', () => {
         'en',
       )
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
+        providers: [
+          provideNgxTranslateRoutes({
             enableRouteTranslate: true,
             enableTitleTranslate: true,
           }),
-        ],
-        providers: [
           _ts.envProvider,
           { provide: Router, useValue: createRouterMock() },
           { provide: Location, useValue: createLocationMock() },
@@ -1277,8 +1247,8 @@ describe('NgxTranslateRoutesService', () => {
 
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot()],
         providers: [
+          provideNgxTranslateRoutes(),
           _ts.envProvider,
           { provide: Router, useValue: routerMock },
           { provide: ActivatedRoute, useValue: createActivatedRouteMock() },

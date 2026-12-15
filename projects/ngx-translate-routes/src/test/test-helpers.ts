@@ -51,16 +51,12 @@ export function provideTestTranslations(
   ])
 }
 
-/**
- * Kept for backwards compatibility with the existing specs:
- * `importConfig` goes into TestBed `imports`, `envProvider` into `providers`.
- */
+/** Shorthand used by the specs: put `envProvider` in TestBed `providers`. */
 export function createTranslateSetup(
   translations: Translations,
   defaultLang = 'en',
 ) {
   return {
-    importConfig: [] as unknown[],
     envProvider: provideTestTranslations(translations, defaultLang),
   }
 }
