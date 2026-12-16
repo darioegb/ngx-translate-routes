@@ -254,22 +254,14 @@ After configuration you can use the service customizing your routes object as fo
 ```typescript
 // app.routing.modules.ts
 const routes: Routes = [
-  { path: 'about', component: AboutComponent, data: { title: 'about' } },
-  {
-    path: 'profile',
-    component: MyprofileComponent,
-    data: { title: 'profile' },
-  },
-  {
-    path: 'myaccount',
-    component: MyaccountComponent,
-    data: { title: 'myaccount' },
-  },
+  { path: 'about', component: AboutComponent, title: 'about' },
+  { path: 'profile', component: MyprofileComponent, title: 'profile' },
+  { path: 'myaccount', component: MyaccountComponent, title: 'myaccount' },
   { path: 'dashboard', component: DashboardComponent, title: 'Dashboard' },
 ]
 ```
 
-For translate titles we need to add in data object title value respecting the tree we create for translate titles for example title: **'about'**, will be replace with about value inside json translation file, follow the json in step 2 of cofiguration it title will replace with **About Us**. If we dont add translate for some title we will follow Dashboard example only add title attribute with the final value.
+For translate titles we use Angular's `title` property with a key under the `titles` tree of the translation file, for example title: **'about'** will be replaced with the `titles.about` value, **About Us** in the json of step 2 of configuration. If there is no translation for a title, as in the Dashboard example, it is shown as written. `data: { title: 'about' }` from v3 still works but is deprecated and will be removed in v5.
 
 For translate routes is litle easy we only need to create the route object inside translation follow the json in step 2 of configuration. The route key in translate file must be the same as path string.
 

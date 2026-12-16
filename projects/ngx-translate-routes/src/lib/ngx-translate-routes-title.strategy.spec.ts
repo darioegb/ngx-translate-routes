@@ -28,6 +28,11 @@ const ROUTES: Routes = [
     data: { skipTranslation: true },
     component: PageComponent,
   },
+  {
+    path: 'dashboard-plain',
+    title: 'Plain Dashboard',
+    component: PageComponent,
+  },
   { path: 'untitled', component: PageComponent },
   { path: 'user/:id', title: 'user', component: PageComponent },
   {
@@ -86,20 +91,38 @@ describe('NgxTranslateRoutesTitleStrategy', () => {
     expect(title.getTitle()).toBe('About Us')
   })
 
-  it('should read the key from data.title, as in v3', async () => {
+  it('should still read the key from the deprecated data.title', async () => {
     setup()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
     await go('/legacy')
 
     expect(title.getTitle()).toBe('About Us')
+    warn.mockRestore()
   })
 
-  it('should prefer data.title over the route title', async () => {
+  it('should warn once about data.title', async () => {
     setup()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    await go('/legacy')
+    await go('/about')
+    await go('/legacy')
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain("title: 'about'")
+    warn.mockRestore()
+  })
+
+  it('should prefer the route title over data.title and not warn', async () => {
+    setup()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
     await go('/both')
 
-    expect(title.getTitle()).toBe('Profile')
+    expect(title.getTitle()).toBe('About Us')
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
   })
 
   it('should use the title of the deepest route', async () => {
@@ -116,6 +139,14 @@ describe('NgxTranslateRoutesTitleStrategy', () => {
     await go('/dashboard')
 
     expect(title.getTitle()).toBe('Dashboard')
+  })
+
+  it('should keep the title as written when it has no translation', async () => {
+    setup()
+
+    await go('/dashboard-plain')
+
+    expect(title.getTitle()).toBe('Plain Dashboard')
   })
 
   it('should leave the title alone for a route without one', async () => {
