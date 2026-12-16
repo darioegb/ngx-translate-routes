@@ -1,37 +1,66 @@
 import { Location } from '@angular/common'
-import { TranslateService } from '@ngx-translate/core'
-import { TranslateTestingModule, Translations } from 'ngx-translate-testing'
+import {
+  EnvironmentProviders,
+  inject,
+  makeEnvironmentProviders,
+  provideEnvironmentInitializer,
+} from '@angular/core'
+import {
+  TranslateLoader,
+  TranslateService,
+  TranslationObject,
+  provideTranslateLoader,
+  provideTranslateService,
+} from '@ngx-translate/core'
 import { Observable, of } from 'rxjs'
+import { provideNgxTranslateRoutes } from '../lib/ngx-translate-routes.providers'
+import { makeNgxTranslateRoutesFeature } from '../lib/ngx-translate-routes.features'
+import { NgxTranslateRoutesResolvedConfig } from '../lib/ngx-translate-routes.interfaces'
+
+export type Translations = Record<string, TranslationObject>
+
+class StaticTranslateLoader implements TranslateLoader {
+  constructor(private readonly translations: Translations) {}
+
+  getTranslation(lang: string): Observable<TranslationObject> {
+    return of(this.translations[lang] ?? {})
+  }
+}
 
 /**
- * Creates a TranslateService setup that provides the same instance in both the
- * Angular module injector (via `importConfig`) and the environment injector
- * (via `envProvider`). This is required in Angular 22 TestBed where
- * `providedIn: 'root'` services can only access the environment injector.
+ * Registers a real `TranslateService` backed by in-memory translations.
+ * Every language is preloaded and `defaultLang` is set as both fallback and
+ * current language, mirroring the old `ngx-translate-testing` behaviour.
  */
+export function provideTestTranslations(
+  translations: Translations,
+  defaultLang = 'en',
+): EnvironmentProviders {
+  return makeEnvironmentProviders([
+    provideTranslateService({
+      loader: provideTranslateLoader(
+        () => new StaticTranslateLoader(translations),
+      ),
+      fallbackLang: defaultLang,
+      lang: defaultLang,
+      langs: Object.keys(translations),
+    }),
+    provideEnvironmentInitializer(() => {
+      const translate = inject(TranslateService)
+      for (const [lang, value] of Object.entries(translations)) {
+        translate.setTranslation(lang, value)
+      }
+    }),
+  ])
+}
+
+/** Shorthand used by the specs: put `envProvider` in TestBed `providers`. */
 export function createTranslateSetup(
   translations: Translations,
   defaultLang = 'en',
 ) {
-  const testModule =
-    TranslateTestingModule.withTranslations(translations).withDefaultLanguage(
-      defaultLang,
-    )
-  const cachedProviders = testModule.providers
-  const translateService = (
-    cachedProviders[0] as { useValue: TranslateService }
-  ).useValue
   return {
-    /** Use in TestBed `imports` to get full TranslateModule support */
-    importConfig: {
-      ngModule: testModule.ngModule,
-      providers: cachedProviders,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any,
-    /** Use in TestBed `providers` to expose TranslateService to the env injector */
-    envProvider: { provide: TranslateService, useValue: translateService },
-    /** Direct reference to the shared TranslateService instance */
-    translateService,
+    envProvider: provideTestTranslations(translations, defaultLang),
   }
 }
 
@@ -44,6 +73,9 @@ export function createRouterMock(
     config,
     events,
     url,
+    routerState: {
+      snapshot: { root: { firstChild: null, children: [], data: {} } },
+    },
     parseUrl: vi.fn((urlToParse: string) => {
       const segments = urlToParse
         .split('/')
@@ -117,4 +149,18 @@ export function createLocationMock(path = '/current-path') {
       currentPath = newPath
     }),
   } as unknown as ReturnType<typeof vi.fn> & Location
+}
+
+/**
+ * Registers the library from a resolved (flat) config, the shape it works with internally.
+ * The base options go to the config and the rest through a feature, like `withX()` would.
+ */
+export function provideNgxTranslateRoutesFromResolved(
+  options: Partial<NgxTranslateRoutesResolvedConfig> = {},
+): EnvironmentProviders {
+  const { availableLanguages, routePrefix, onError, ...rest } = options
+  return provideNgxTranslateRoutes(
+    { availableLanguages, routePrefix, onError },
+    makeNgxTranslateRoutesFeature('Test', rest),
+  )
 }

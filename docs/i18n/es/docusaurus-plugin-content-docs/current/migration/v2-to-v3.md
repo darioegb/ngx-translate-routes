@@ -6,6 +6,10 @@ sidebar_position: 1
 
 # Migrando de v2 a v3
 
+:::note
+Esta guía es para actualizar a v3. Si pasas a v4, mira [Migración a v4](v3-to-v4). Algunas APIs de abajo, como `provideNgxTranslateRoutesSsr()`, se reemplazaron en v4.
+:::
+
 ## Breaking Changes
 
 ### Angular 18+ requerido

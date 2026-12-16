@@ -15,16 +15,19 @@ Sobreescribe la lógica de traducción por defecto para rutas específicas.
 ## Configuración
 
 ```typescript
-provideNgxTranslateRoutes({
-  routeTranslationStrategy: (rutaOriginal: string) => {
-    // Devuelve el string traducido para el segmento de ruta
-    return miDiccionario[rutaOriginal] ?? rutaOriginal
-  },
-  routesUsingStrategy: ['dashboard', 'admin'],
-})
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withRouteTranslationStrategy(
+    (rutaOriginal: string) => {
+      // Devuelve el string traducido para el segmento de ruta
+      return miDiccionario[rutaOriginal] ?? rutaOriginal
+    },
+    ['dashboard', 'admin'],
+  ),
+)
 ```
 
-`routesUsingStrategy` es la lista de segmentos de path donde se invoca la función personalizada en lugar de buscar en el archivo de traducción.
+El segundo argumento es la lista de segmentos de path donde se invoca la función personalizada en lugar de buscar en el archivo de traducción.
 
 ## Ejemplo — Etiquetas Dinámicas desde API
 
@@ -34,12 +37,15 @@ const etiquetasRuta: Record<string, string> = {
   settings: 'configuracion',
 }
 
-provideNgxTranslateRoutes({
-  routeTranslationStrategy: (ruta) => etiquetasRuta[ruta] ?? ruta,
-  routesUsingStrategy: Object.keys(etiquetasRuta),
-})
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withRouteTranslationStrategy(
+    (ruta) => etiquetasRuta[ruta] ?? ruta,
+    Object.keys(etiquetasRuta),
+  ),
+)
 ```
 
 :::tip
-Los segmentos **no** listados en `routesUsingStrategy` continúan usando la búsqueda estándar en el archivo de traducción.
+Los segmentos que **no** están en esa lista continúan usando la búsqueda estándar en el archivo de traducción.
 :::

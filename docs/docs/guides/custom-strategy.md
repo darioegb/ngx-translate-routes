@@ -15,16 +15,19 @@ Useful when certain route segments shouldn't be looked up in the translation fil
 ## Setup
 
 ```typescript
-provideNgxTranslateRoutes({
-  routeTranslationStrategy: (originalRoute: string) => {
-    // Return the translated string for the route segment
-    return myCustomDictionary[originalRoute] ?? originalRoute
-  },
-  routesUsingStrategy: ['dashboard', 'admin'],
-})
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withRouteTranslationStrategy(
+    (originalRoute: string) => {
+      // Return the translated string for the route segment
+      return myCustomDictionary[originalRoute] ?? originalRoute
+    },
+    ['dashboard', 'admin'],
+  ),
+)
 ```
 
-`routesUsingStrategy` is the list of route path segments where the custom function is invoked instead of the translation file lookup.
+The second argument is the list of route path segments where the custom function is invoked instead of the translation file lookup.
 
 ## Example — API-driven labels
 
@@ -34,12 +37,15 @@ const routeLabels: Record<string, string> = {
   settings: 'configuracion',
 }
 
-provideNgxTranslateRoutes({
-  routeTranslationStrategy: (route) => routeLabels[route] ?? route,
-  routesUsingStrategy: Object.keys(routeLabels),
-})
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withRouteTranslationStrategy(
+    (route) => routeLabels[route] ?? route,
+    Object.keys(routeLabels),
+  ),
+)
 ```
 
 :::tip
-Segments **not** listed in `routesUsingStrategy` continue to use the standard translation file lookup.
+Segments **not** in that list continue to use the standard translation file lookup.
 :::

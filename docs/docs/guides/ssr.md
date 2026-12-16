@@ -6,63 +6,56 @@ sidebar_position: 2
 
 # Server-Side Rendering (SSR)
 
-NgxTranslateRoutes supports `@angular/ssr` via the dedicated `ngx-translate-routes/ssr` entry point.
-
-:::info v3 change
-The `ngx-translate-routes/ssr` secondary entry point is available since **v3.0.0**. `enableSsrRouteTranslation` and `availableLanguages` have moved out of `provideNgxTranslateRoutes()` — use `provideNgxTranslateRoutesSsr()` in your **shared** `app.config.ts` instead. See the [migration guide](../migration/v2-to-v3).
-:::
+NgxTranslateRoutes supports `@angular/ssr`. Add the `withSsr()` feature from the dedicated `ngx-translate-routes/ssr` entry point to the provider, so the server can translate routes too.
 
 ## app.config.ts (shared)
 
-`provideNgxTranslateRoutesSsr()` handles both browser and server contexts internally via `PLATFORM_ID` — place it in the shared config, not in `app.config.server.ts`:
+`withSsr()` works in both the browser and the server, so place it in the shared config, not in `app.config.server.ts`:
 
 ```typescript title="app.config.ts"
 import { ApplicationConfig } from '@angular/core'
 import { provideRouter } from '@angular/router'
-import { provideHttpClient, HttpClient, withFetch } from '@angular/common/http'
+import { provideHttpClient, withFetch } from '@angular/common/http'
 import { provideClientHydration } from '@angular/platform-browser'
-import { TranslateModule, TranslateLoader } from '@ngx-translate/core'
-import { TranslateHttpLoader } from '@ngx-translate/http-loader'
-import { importProvidersFrom } from '@angular/core'
+import { provideTranslateService } from '@ngx-translate/core'
+import { provideTranslateHttpLoader } from '@ngx-translate/http-loader'
+import {
+  provideNgxTranslateRoutes,
+  withLanguageInPath,
+} from 'ngx-translate-routes'
 // highlight-next-line
-import { provideNgxTranslateRoutesSsr } from 'ngx-translate-routes/ssr'
+import { withSsr } from 'ngx-translate-routes/ssr'
 import { routes } from './app.routes'
-
-export const httpLoaderFactory = (http: HttpClient) =>
-  new TranslateHttpLoader(http)
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideHttpClient(withFetch()),
     provideRouter(routes),
     provideClientHydration(),
-    importProvidersFrom(
-      TranslateModule.forRoot({
-        defaultLanguage: 'en',
-        loader: {
-          provide: TranslateLoader,
-          useFactory: httpLoaderFactory,
-          deps: [HttpClient],
-        },
+    provideTranslateService({
+      fallbackLang: 'en',
+      loader: provideTranslateHttpLoader({
+        prefix: '/assets/i18n/',
+        suffix: '.json',
       }),
-    ),
-    // highlight-start
-    provideNgxTranslateRoutesSsr({
-      enableLanguageInPath: true,
-      availableLanguages: ['en', 'es'],
     }),
-    // highlight-end
+    provideNgxTranslateRoutes(
+      { availableLanguages: ['en', 'es'] },
+      withLanguageInPath(),
+      // highlight-next-line
+      withSsr(),
+    ),
   ],
 }
 ```
 
 ## app.config.server.ts
 
-No changes needed here — `provideNgxTranslateRoutesSsr` in the shared config already handles the server context:
+No changes needed here. The shared config already covers the server:
 
 ```typescript title="app.config.server.ts"
 import { mergeApplicationConfig, ApplicationConfig } from '@angular/core'
-import { provideServerRendering } from '@angular/platform-server'
+import { provideServerRendering } from '@angular/ssr'
 import { appConfig } from './app.config'
 
 const serverConfig: ApplicationConfig = {
@@ -81,15 +74,11 @@ On the server, Angular receives an already-translated URL (e.g. `/es/sobreNosotr
 3. Registers a redirect route: `/es/sobreNosotros` → `about`
 4. Angular renders the correct component
 
-## `provideNgxTranslateRoutesSsr` options
+The page title is set by the same `TitleStrategy` as in the browser, so the server renders it already translated. See [Page Titles](titles).
 
-`provideNgxTranslateRoutesSsr` accepts all the same options as `provideNgxTranslateRoutes` plus `availableLanguages`. `enableSsrRouteTranslation` is always `true` when using this provider.
+## Client-only apps
 
-| Option               | Type       | Default  | Description                                                     |
-| -------------------- | ---------- | -------- | --------------------------------------------------------------- |
-| `availableLanguages` | `string[]` | `['en']` | Languages the app supports (used for server-side URL detection) |
-
-All other [configuration options](../configuration) are also accepted.
+Without SSR, leave `withSsr()` out. The same `provideNgxTranslateRoutes(...)` works with no server and no hydration.
 
 ## Hydration
 

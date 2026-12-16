@@ -11,27 +11,33 @@ Agrega el código del locale activo a cada URL: `/about` → `/es/sobreNosotros`
 ## Activar
 
 ```typescript
-provideNgxTranslateRoutes({
-  enableLanguageInPath: true,
-})
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withLanguageInPath(),
+)
 ```
 
 Por defecto el idioma predeterminado **no** se incluye en el path (por lo que `/en/about` queda como `/about`). Para incluirlo siempre:
 
 ```typescript
-provideNgxTranslateRoutes({
-  enableLanguageInPath: true,
-  includeDefaultLanguageInPath: true,
-})
+withLanguageInPath({ includeDefault: true })
 ```
 
 ## Resultado
 
-| Locale                                    | URL                 |
-| ----------------------------------------- | ------------------- |
-| `en` (por defecto)                        | `/about`            |
-| `en` (con `includeDefaultLanguageInPath`) | `/en/about`         |
-| `es`                                      | `/es/sobreNosotros` |
+| Locale                            | URL                 |
+| --------------------------------- | ------------------- |
+| `en` (por defecto)                | `/about`            |
+| `en` (con `includeDefault: true`) | `/en/about`         |
+| `es`                              | `/es/sobreNosotros` |
+
+## Qué segmento es un idioma
+
+Solo se lee como idioma un primer segmento que esté en `availableLanguages`, incluidas las regiones como `pt-BR` (sin distinguir mayúsculas). Una ruta como `/me/profile` nunca se confunde con un idioma, así que lista todos los idiomas que soporta la app.
+
+## Abrir una URL traducida directamente
+
+Un enlace compartido o una pestaña nueva, como `/es/sobreNosotros`, se resuelve a partir de las traducciones cargadas, así que llega a la ruta correcta sin necesidad de estado guardado.
 
 ## Componente Raíz
 

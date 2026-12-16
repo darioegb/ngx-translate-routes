@@ -564,6 +564,69 @@ describe('NgxTranslateRoutesStateService - SSR Test', () => {
       expect(result).toEqual(value)
     })
 
+    describe('values', () => {
+      let service: NgxTranslateRoutesStateService
+
+      beforeEach(() => {
+        TestBed.configureTestingModule({
+          providers: [
+            { provide: PLATFORM_ID, useValue: 'browser' },
+            {
+              provide: NGX_TRANSLATE_ROUTES_CONFIG,
+              useValue: { cacheMethod: 'cookies' },
+            },
+            NgxTranslateRoutesStateService,
+          ],
+        })
+        service = TestBed.inject(NgxTranslateRoutesStateService)
+      })
+
+      afterEach(() => {
+        service.removeItem('values-test')
+      })
+
+      it('should round-trip values with cookie separators and percent signs', () => {
+        const value = [
+          {
+            originalPath: '/users/1;sort=asc?q=a,b&n=100%',
+            translatedPath: '/es/usuarios/1?q=caf%C3%A9; x=y',
+          },
+        ]
+
+        service.setItem('values-test', value)
+
+        expect(service.getItem<typeof value>('values-test')).toEqual(value)
+      })
+
+      it('should store the value encoded', () => {
+        service.setItem('values-test', [{ a: 'x;y' }])
+
+        const raw = document.cookie
+          .split('; ')
+          .find((c) => c.startsWith('values-test='))
+        expect(raw).not.toContain(';x')
+        expect(raw).toContain('%')
+      })
+
+      it('should still read a cookie written without encoding', () => {
+        document.cookie = 'values-test=[{"a":"b"}]; path=/'
+
+        expect(service.getItem('values-test')).toEqual([{ a: 'b' }])
+      })
+
+      it('should read an unencoded cookie that holds a percent sign', () => {
+        document.cookie = 'values-test=[{"a":"100%"}]; path=/'
+
+        expect(service.getItem('values-test')).toEqual([{ a: '100%' }])
+      })
+
+      it('should treat an unreadable cookie as nothing stored', () => {
+        document.cookie = 'values-test=not-json; path=/'
+
+        expect(service.getItem('values-test')).toBeNull()
+      })
+    })
+
     it('should mark cookies SameSite=Lax and add Secure only over https', () => {
       const writes: string[] = []
       // Minimal DOCUMENT stand-in: real jsdom Location.protocol can't be redefined,
@@ -738,6 +801,28 @@ describe('NgxTranslateRoutesStateService - SSR Test', () => {
       const service = TestBed.inject(NgxTranslateRoutesStateService)
       service.setPreloadedRoutes({ about: 'acerca' })
       expect(service.isClientSide()).toBe(true)
+    })
+  })
+
+  describe('Corrupted localStorage', () => {
+    it('should treat unreadable content as nothing stored', () => {
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: PLATFORM_ID, useValue: 'browser' },
+          {
+            provide: NGX_TRANSLATE_ROUTES_CONFIG,
+            useValue: { cacheMethod: 'localStorage' },
+          },
+          NgxTranslateRoutesStateService,
+        ],
+      })
+      localStorage.setItem('corrupt-test', '{not json')
+
+      expect(
+        TestBed.inject(NgxTranslateRoutesStateService).getItem('corrupt-test'),
+      ).toBeNull()
+
+      localStorage.removeItem('corrupt-test')
     })
   })
 })

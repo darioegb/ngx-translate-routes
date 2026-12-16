@@ -4,24 +4,13 @@ const sidebars: SidebarsConfig = {
   docs: [
     'intro',
     'installation',
-    {
-      type: 'category',
-      label: 'Getting Started',
-      collapsed: false,
-      items: [
-        'getting-started/standalone',
-        {
-          type: 'doc',
-          id: 'getting-started/module',
-          label: 'NgModule App (deprecated)',
-        },
-      ],
-    },
+    'getting-started/standalone',
     'configuration',
     {
       type: 'category',
       label: 'Guides',
       items: [
+        'guides/titles',
         'guides/language-in-path',
         'guides/ssr',
         'guides/query-params',
@@ -32,7 +21,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Migration',
-      items: ['migration/v2-to-v3'],
+      items: ['migration/v3-to-v4', 'migration/v2-to-v3'],
     },
   ],
 }

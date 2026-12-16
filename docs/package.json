@@ -3,18 +3,19 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "start": "docusaurus start",
-    "build": "docusaurus build",
+    "start": "node scripts/generate-stackblitz.mjs && docusaurus start",
+    "build": "node scripts/generate-stackblitz.mjs && docusaurus build",
     "clear": "docusaurus clear",
     "serve": "docusaurus serve",
     "write-translations": "docusaurus write-translations",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node scripts/generate-stackblitz.mjs && tsc --noEmit"
   },
   "dependencies": {
     "@docusaurus/core": "3.5.2",
     "@docusaurus/preset-classic": "3.5.2",
     "@docusaurus/theme-common": "3.5.2",
     "@mdx-js/react": "^3.0.0",
+    "@stackblitz/sdk": "^1.11.1",
     "clsx": "^2.0.0",
     "prism-react-renderer": "^2.3.0",
     "react": "^19.0.0",

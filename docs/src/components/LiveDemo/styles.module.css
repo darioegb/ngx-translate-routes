@@ -16,3 +16,22 @@
   margin-top: 0.5rem;
   font-size: 0.875rem;
 }
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ifm-link-color);
+  font: inherit;
+  cursor: pointer;
+}
+
+.linkButton:hover:not(:disabled) {
+  color: var(--ifm-link-hover-color);
+  text-decoration: underline;
+}
+
+.linkButton:disabled {
+  cursor: default;
+  opacity: 0.6;
+}

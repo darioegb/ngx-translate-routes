@@ -6,96 +6,101 @@ sidebar_position: 4
 
 # Configuration Reference
 
-All options can be passed to both `provideNgxTranslateRoutes(config)` and `NgxTranslateRoutesModule.forRoot(config)`.
-
-## Options
-
-| Option                         | Type                          | Default                               | Description                                                                                                                            |
-| ------------------------------ | ----------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `enableRouteTranslate`         | `boolean`                     | `true`                                | Translate URL path segments                                                                                                            |
-| `enableTitleTranslate`         | `boolean`                     | `true`                                | Translate `document.title`                                                                                                             |
-| `enableQueryParamsTranslate`   | `boolean`                     | `false`                               | Translate query parameter names                                                                                                        |
-| `enableLanguageInPath`         | `boolean`                     | `false`                               | Prepend locale code to URL (e.g. `/es/ruta`)                                                                                           |
-| `includeDefaultLanguageInPath` | `boolean`                     | `false`                               | Include default locale in URL (e.g. `/en/route`)                                                                                       |
-| `routePrefix`                  | `string`                      | `'routes'`                            | Top-level key in translation file for route paths                                                                                      |
-| `titlePrefix`                  | `string`                      | `'titles'`                            | Top-level key in translation file for page titles                                                                                      |
-| `routeSuffixesWithQueryParams` | `object`                      | `{ route: 'root', params: 'params' }` | Sub-keys used when query param translation is enabled                                                                                  |
-| `routeTranslationStrategy`     | `Function`                    | `undefined`                           | Override translation logic: `(route: string) => string`                                                                                |
-| `routesUsingStrategy`          | `string[]`                    | `[]`                                  | Route segments where `routeTranslationStrategy` applies                                                                                |
-| `cacheMethod`                  | `'localStorage' \| 'cookies'` | `'localStorage'`                      | Storage backend for translated path history                                                                                            |
-| `cookieExpirationDays`         | `number`                      | `30`                                  | Cookie TTL when `cacheMethod` is `'cookies'`                                                                                           |
-| `cookieSameSite`               | `'Lax' \| 'Strict' \| 'None'` | `'Lax'`                               | `SameSite` attribute for cookies when `cacheMethod` is `'cookies'`. `Secure` is added automatically when the page is served over HTTPS |
-| `enableSsrRouteTranslation`    | `boolean`                     | `false`                               | ⚠️ **Removed from v3** — use [`provideNgxTranslateRoutesSsr()`](guides/ssr)                                                            |
-| `availableLanguages`           | `string[]`                    | `['en']`                              | Languages for SSR URL detection. Also used as fallback in browser when `TranslateService.langs` is empty                               |
-| `onLanguageChange`             | `() => void`                  | `undefined`                           | Callback fired after language change and re-translation                                                                                |
-| `onError`                      | `(error: unknown) => void`    | `undefined`                           | Called when route translation fails, instead of logging to `console.error`                                                             |
-
-## Defaults
-
-All defaults are exported as `DEFAULT_CONFIG`:
-
 ```typescript
-import { DEFAULT_CONFIG } from 'ngx-translate-routes'
+provideNgxTranslateRoutes(config?, ...features)
 ```
+
+The config holds the options every app needs. Everything optional is a **feature**, a `withX()` function passed after the config. Features you don't use are not in your bundle.
+
+## Config
+
+| Option               | Type                       | Default     | Description                                                                                                                  |
+| -------------------- | -------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `availableLanguages` | `string[]`                 | `['en']`    | Every language the app supports. Used to recognise a language in a URL (language in path, shared links, SSR). Always set it. |
+| `routePrefix`        | `string`                   | `'routes'`  | Top-level key in the translation file for route paths                                                                        |
+| `onError`            | `(error: unknown) => void` | `undefined` | Called when a translation fails, instead of logging to `console.error`                                                       |
+
+Passing an option that moved to a feature throws an error that names its replacement. See the [migration guide](migration/v3-to-v4).
+
+## Features
+
+| Feature                                                     | Import from                | What it does                                                                                    |
+| ----------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
+| `withLanguageInPath({ includeDefault })`                    | `ngx-translate-routes`     | Puts the language in the URL: `/es/sobreNosotros`. See [guide](guides/language-in-path)         |
+| `withQueryParamsTranslation({ routeSuffix, paramsSuffix })` | `ngx-translate-routes`     | Translates query parameter names. See [guide](guides/query-params)                              |
+| `withRouteTranslationStrategy(strategy, routes)`            | `ngx-translate-routes`     | Resolves the key of some routes with your own function. See [guide](guides/custom-strategy)     |
+| `withCookieCache({ expirationDays, sameSite })`             | `ngx-translate-routes`     | Keeps the translated URL history in cookies. See [guide](guides/caching)                        |
+| `withTitleTranslation({ keyPrefix })`                       | `ngx-translate-routes`     | Changes where titles are looked up. Title translation is already on. See [guide](guides/titles) |
+| `withoutTitleTranslation()`                                 | `ngx-translate-routes`     | Leaves the page title to Angular                                                                |
+| `withSsr()`                                                 | `ngx-translate-routes/ssr` | Translates routes on the server. See [guide](guides/ssr)                                        |
+
+| Feature option                           | Default                                         |
+| ---------------------------------------- | ----------------------------------------------- |
+| `withLanguageInPath({ includeDefault })` | `includeDefault: false`                         |
+| `withQueryParamsTranslation()`           | `routeSuffix: 'root'`, `paramsSuffix: 'params'` |
+| `withCookieCache()`                      | `expirationDays: 30`, `sameSite: 'Lax'`         |
+| `withTitleTranslation()`                 | `keyPrefix: 'titles'`                           |
 
 ## Examples
 
-### Minimal — translate titles and routes
+### Minimal
 
 ```typescript
-provideNgxTranslateRoutes()
-// same as:
-provideNgxTranslateRoutes({
-  enableRouteTranslate: true,
-  enableTitleTranslate: true,
-})
+provideNgxTranslateRoutes({ availableLanguages: ['en', 'es'] })
 ```
 
-### Disable route translation, keep title
+### Everything
 
 ```typescript
-provideNgxTranslateRoutes({
-  enableRouteTranslate: false,
-  enableTitleTranslate: true,
-})
+import {
+  provideNgxTranslateRoutes,
+  withLanguageInPath,
+  withQueryParamsTranslation,
+  withCookieCache,
+} from 'ngx-translate-routes'
+import { withSsr } from 'ngx-translate-routes/ssr'
+
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withLanguageInPath({ includeDefault: true }),
+  withQueryParamsTranslation(),
+  withCookieCache({ expirationDays: 7, sameSite: 'Strict' }),
+  withSsr(),
+)
 ```
-
-### Cookie cache with 7-day expiration
-
-```typescript
-provideNgxTranslateRoutes({
-  cacheMethod: 'cookies',
-  cookieExpirationDays: 7,
-  cookieSameSite: 'Strict', // default: 'Lax'
-})
-```
-
-See [Caching Strategy](guides/caching) for details on cookie attributes.
 
 ### Custom translation key prefixes
 
 ```typescript
-provideNgxTranslateRoutes({
-  routePrefix: 'navigation.paths',
-  titlePrefix: 'navigation.titles',
-})
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'], routePrefix: 'navigation.paths' },
+  withTitleTranslation({ keyPrefix: 'navigation.titles' }),
+)
 ```
 
-### Language change callback
+### Leave titles to Angular
+
+```typescript
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withoutTitleTranslation(),
+)
+```
+
+### Error handling
+
+By default, a failure while translating logs to `console.error`. Provide `onError` to handle it yourself, for example to report it to your error tracker:
 
 ```typescript
 provideNgxTranslateRoutes({
-  onLanguageChange: () => {
-    console.log('Language changed and routes re-translated')
-  },
+  availableLanguages: ['en', 'es'],
+  onError: (error) => errorTrackingService.report(error),
 })
 ```
 
-:::info
-`languageChange$` is available since **v3.1.0**.
-:::
+## Reacting to a language change
 
-For a reactive alternative, inject `NgxTranslateRoutesService` and subscribe to `languageChange$`, which emits once route translations for the new language have been applied:
+Inject `NgxTranslateRoutesService` and subscribe to `languageChange$`. It emits once the route and the title have been translated for the new language.
 
 ```typescript
 import { inject } from '@angular/core'
@@ -107,38 +112,26 @@ translateRoutes.languageChange$.subscribe(() => {
 })
 ```
 
-### Error handling
-
-:::info
-`onError` is available since **v3.1.0**.
+:::note
+`languageChange$` replaces the `onLanguageChange` callback of v3.
 :::
 
-By default, a failure while translating a route logs to `console.error`. Provide `onError` to handle it yourself instead (e.g. report to your error tracker):
+## Route Properties
 
-```typescript
-provideNgxTranslateRoutes({
-  onError: (error) => {
-    errorTrackingService.report(error)
-  },
-})
-```
+Configure individual routes with Angular's own properties:
 
-## Route Data Properties
-
-Configure individual routes via `data`:
-
-| Property               | Type      | Description                                                      |
-| ---------------------- | --------- | ---------------------------------------------------------------- |
-| `data.title`           | `string`  | Translation key for the page title (maps to `titlePrefix.value`) |
-| `data.skipTranslation` | `boolean` | Skip both title and route translation for this route             |
-| `title`                | `string`  | Angular native title — used as-is when `skipTranslation: true`   |
+| Property               | Type      | Description                                                                                      |
+| ---------------------- | --------- | ------------------------------------------------------------------------------------------------ |
+| `title`                | `string`  | Translation key for the page title (`titles.<value>`). Shown as written if it has no translation |
+| `data.skipTranslation` | `boolean` | Skip title and route translation for this route                                                  |
+| `data.title`           | `string`  | **Deprecated.** The v3 way of naming the title key. Removed in v5                                |
 
 ```typescript
 const routes: Routes = [
   {
     path: 'about',
     component: AboutComponent,
-    data: { title: 'about' }, // → translated
+    title: 'about', // → titles.about
   },
   {
     path: 'dashboard',

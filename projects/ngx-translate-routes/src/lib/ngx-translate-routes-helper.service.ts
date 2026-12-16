@@ -1,6 +1,5 @@
 import { Injectable, inject, DOCUMENT } from '@angular/core'
 import { TranslateService } from '@ngx-translate/core'
-import { Title } from '@angular/platform-browser'
 import { ActivatedRoute, Params, Router } from '@angular/router'
 import { Location } from '@angular/common'
 import { firstValueFrom } from 'rxjs'
@@ -14,7 +13,6 @@ import { NgxTranslateRoutesStateService } from './ngx-translate-routes-state.ser
 })
 export class NgxTranslateRoutesHelperService {
   private readonly translate = inject(TranslateService)
-  private readonly title = inject(Title)
   private readonly activatedRoute = inject(ActivatedRoute)
   private readonly config = inject(NGX_TRANSLATE_ROUTES_CONFIG)
   private readonly location = inject(Location)
@@ -25,9 +23,7 @@ export class NgxTranslateRoutesHelperService {
   private readonly _translationCache = new Map<string, Promise<string>>()
   private readonly _computedConfig = {
     routePrefixDot: `${this.config.routePrefix}.`,
-    titlePrefixDot: `${this.config.titlePrefix}.`,
   }
-  private readonly _langRegex = /^\/([a-z]{2})(-[A-Z]{2})?(\/|$)/
 
   private get routesWithoutWildcard() {
     return this.router.config.filter(
@@ -35,26 +31,48 @@ export class NgxTranslateRoutesHelperService {
     )
   }
 
+  private get currentLang(): string | null {
+    return this.translate.getCurrentLang()
+  }
+
+  get currentLanguage(): string | null {
+    return this.currentLang
+  }
+
+  private get fallbackLang(): string | null {
+    return this.translate.getFallbackLang()
+  }
+
+  /**
+   * `getLangs()` only lists the languages loaded so far (often just the fallback while
+   * the app boots), so the configured ones are added to know about the rest.
+   */
   private getAvailableLanguages(): string[] {
-    let languages = this.translate.langs?.length
-      ? this.translate.langs
-      : Object.keys(this.translate.store.translations).filter(
-          (lang) => lang !== 'undefined',
-        )
+    return [
+      ...new Set([
+        ...this.translate.getLangs(),
+        ...(this.config.availableLanguages ?? []),
+      ]),
+    ]
+  }
 
-    /* istanbul ignore next */
-    if (!languages.length) {
-      languages = this.config.availableLanguages || ['en']
-    }
-
-    return languages
+  private getRouteTranslations(
+    lang: string,
+    routePrefix: string,
+  ): Record<string, unknown> | undefined {
+    const translations = this.translate.getTranslations(lang) as
+      Record<string, unknown> | undefined
+    const routes = translations?.[routePrefix]
+    return routes && typeof routes === 'object'
+      ? (routes as Record<string, unknown>)
+      : undefined
   }
 
   clearTranslationCache(): void {
     this._translationCache.clear()
   }
 
-  private getCachedTranslation(
+  getCachedTranslation(
     cacheKey: string,
     key: string,
     params?: Params,
@@ -73,48 +91,54 @@ export class NgxTranslateRoutesHelperService {
     return this._translationCache.get(cacheKey)!
   }
 
+  /**
+   * Splits the language off the front of a URL. Only a first segment that is one of the
+   * app's languages counts (`/es/...`, `/pt-BR/...`), so a route such as `/me/profile`
+   * is left alone. `rest` has no query string and is `/` for a bare language.
+   */
+  private splitLanguage(url: string): {
+    language: string | null
+    rest: string
+  } {
+    const path = url.split('?')[0]
+    const first = path.split('/')[1] ?? ''
+    const language = first
+      ? this.getAvailableLanguages().find(
+          (lang) => lang.toLowerCase() === first.toLowerCase(),
+        )
+      : undefined
+
+    return language
+      ? { language, rest: path.slice(first.length + 1) || '/' }
+      : { language: null, rest: path }
+  }
+
   private parseUrlSegments(url: string): string[] {
-    return url
-      .split('?')[0]
-      .replace(/^\/[a-z]{2}\//, '/')
-      .split('/')
+    return this.splitLanguage(url)
+      .rest.split('/')
       .filter((s) => s.length > 0)
   }
 
-  async translateTitle(): Promise<void> {
-    const { skipTranslation, routeTitle, params } = this.getDeepestChildRoute()
-    let appTitle: string
-
-    /* istanbul ignore next */
-    if (skipTranslation) {
-      appTitle = routeTitle!
-    } else if (routeTitle) {
-      await this.ensureCorrectLanguage()
-
-      const cacheKey = `${this.translate.currentLang}:${this._computedConfig.titlePrefixDot}${routeTitle}`
-      appTitle = await this.getCachedTranslation(
-        cacheKey,
-        `${this._computedConfig.titlePrefixDot}${routeTitle}`,
-        params,
-      )
-    } else {
-      /* istanbul ignore next */
-      appTitle = this.title.getTitle()
-    }
-    this.title.setTitle(appTitle)
-  }
-
-  private async ensureCorrectLanguage(): Promise<void> {
-    const currentUrl = this.stateService.isServerSide()
-      ? this.document.location?.pathname || ''
-      : globalThis.location.pathname
-    const langMatch = currentUrl.match(this._langRegex)
+  /**
+   * Makes the current language match the URL before anything is translated with it.
+   * `hint` is the language already resolved for a direct URL that carries no
+   * language prefix (e.g. `/perfil`).
+   */
+  async ensureCorrectLanguage(hint?: string): Promise<void> {
+    const currentUrl = (
+      this.stateService.isServerSide()
+        ? this.document.location?.pathname || ''
+        : this.location.path()
+    ).split('?')[0]
+    const urlLanguage = this.splitLanguage(currentUrl).language
 
     let detectedLang: string | undefined
 
     /* istanbul ignore if */
-    if (langMatch) {
-      detectedLang = langMatch[1]
+    if (urlLanguage) {
+      detectedLang = urlLanguage
+    } else if (hint) {
+      detectedLang = hint
       /* istanbul ignore else - SSR-specific branch difficult to test in browser environment */
     } else if (
       this.stateService.isServerSide() &&
@@ -127,10 +151,9 @@ export class NgxTranslateRoutesHelperService {
     if (
       detectedLang &&
       this.getAvailableLanguages().includes(detectedLang) &&
-      this.translate.currentLang !== detectedLang
+      this.currentLang !== detectedLang
     ) {
-      this.translate.use(detectedLang)
-      await firstValueFrom(this.translate.getTranslation(detectedLang))
+      await firstValueFrom(this.translate.use(detectedLang))
       this._translationCache.clear()
     }
   }
@@ -138,21 +161,21 @@ export class NgxTranslateRoutesHelperService {
   /* istanbul ignore next - Complex SSR language detection with nested loops - difficult to test all branches in browser environment */
   private async detectLanguageFromUrl(
     url: string,
+    onlyLanguage?: string,
   ): Promise<string | undefined> {
     const urlSegments = this.parseUrlSegments(url)
     if (!urlSegments.length) return undefined
 
     const routePrefix = this.config.routePrefix || 'routes'
-    const languages = this.getAvailableLanguages().filter(
-      (lang) => lang !== this.translate.defaultLang,
-    )
+    const languages = onlyLanguage
+      ? [onlyLanguage]
+      : this.getAvailableLanguages()
     const [firstSegment, secondSegment] = urlSegments
 
-    await this.loadMissingTranslations(languages, routePrefix)
+    await this.loadMissingTranslations(languages)
 
     for (const lang of languages) {
-      const translations =
-        this.translate.store.translations[lang]?.[routePrefix]
+      const translations = this.getRouteTranslations(lang, routePrefix)
       if (!translations) continue
 
       const matchedLang = this.findLanguageMatch(
@@ -168,17 +191,16 @@ export class NgxTranslateRoutesHelperService {
   }
 
   /* istanbul ignore next */
-  private async loadMissingTranslations(
-    languages: string[],
-    routePrefix: string,
-  ): Promise<void> {
+  private async loadMissingTranslations(languages: string[]): Promise<void> {
+    // A language that loaded without a routes section simply has none to offer,
+    // reloading it would not change that.
     const missingLangs = languages.filter(
-      (lang) => !this.translate.store.translations[lang]?.[routePrefix],
+      (lang) => !this.translate.getTranslations(lang),
     )
     if (missingLangs.length) {
       await Promise.all(
         missingLangs.map((lang) =>
-          firstValueFrom(this.translate.getTranslation(lang)),
+          firstValueFrom(this.translate.reloadLang(lang)),
         ),
       )
     }
@@ -232,17 +254,51 @@ export class NgxTranslateRoutesHelperService {
     return false
   }
 
+  /**
+   * Resolves a URL that was opened directly (shared link, new tab, reload without
+   * stored state) back to the route it belongs to. Handles `/en/profile`, `/es/perfil`
+   * and `/perfil`. Returns `null` when the URL already is an original route or is unknown.
+   * `originalPath` has no leading slash, except for the root which is `/`.
+   */
+  async resolveDirectUrl(
+    pathname: string,
+  ): Promise<{ originalPath: string; language: string | null } | null> {
+    const { language: prefix, rest } = this.splitLanguage(pathname)
+    const hasPrefix = prefix !== null
+    const firstSegment = rest.split('/')[1]
+
+    if (!firstSegment) {
+      return hasPrefix ? { originalPath: '/', language: prefix } : null
+    }
+
+    if (this.isKnownRoute(firstSegment)) {
+      return hasPrefix
+        ? { originalPath: rest.slice(1), language: prefix }
+        : null
+    }
+
+    // The prefix says which language to look in: several can share a translation (inicio).
+    return this.detectLanguageFromTranslatedUrl(rest, prefix ?? undefined)
+  }
+
+  private isKnownRoute(firstSegment: string): boolean {
+    return this.routesWithoutWildcard.some((route) => {
+      const routeSegment = route.path!.split('/')[0]
+      return routeSegment === firstSegment || routeSegment.startsWith(':')
+    })
+  }
+
   /* istanbul ignore next - Complex SSR translation detection - difficult to test all branches in browser environment */
   async detectLanguageFromTranslatedUrl(
     url: string,
+    onlyLanguage?: string,
   ): Promise<{ originalPath: string; language: string } | null> {
-    const lang = await this.detectLanguageFromUrl(url)
+    const lang = await this.detectLanguageFromUrl(url, onlyLanguage)
     if (!lang) return null
 
     const urlSegments = this.parseUrlSegments(url)
     const routePrefix = this.config.routePrefix || 'routes'
-    const translations =
-      this.translate.store.translations[lang]?.[routePrefix] || {}
+    const translations = this.getRouteTranslations(lang, routePrefix) ?? {}
     const [firstSegment, secondSegment] = urlSegments
 
     return this.findOriginalPath(
@@ -321,8 +377,7 @@ export class NgxTranslateRoutesHelperService {
 
   async translateRoute(): Promise<void> {
     try {
-      const { skipTranslation } = this.getDeepestChildRoute()
-      if (skipTranslation) return
+      if (this.isTranslationSkipped()) return
 
       const isSSR = this.stateService.isServerSide()
       /* istanbul ignore next */
@@ -402,10 +457,10 @@ export class NgxTranslateRoutesHelperService {
     /* istanbul ignore if */
     if (this.shouldAddLanguageToPath()) {
       /* istanbul ignore if */
-      if (this.translate.currentLang) {
-        routeUrl = this._langRegex.test(this.router.url)
+      if (this.currentLang) {
+        routeUrl = this.splitLanguage(this.router.url).language
           ? routeUrl
-          : `/${this.translate.currentLang}${routeUrl}`
+          : `/${this.currentLang}${routeUrl}`
       }
     }
 
@@ -435,7 +490,7 @@ export class NgxTranslateRoutesHelperService {
     return (
       Object.keys(queryParams).length > 0 &&
       this.config.enableQueryParamsTranslate === true &&
-      this.translate.currentLang !== this.translate.defaultLang
+      this.currentLang !== this.fallbackLang
     )
   }
 
@@ -443,99 +498,21 @@ export class NgxTranslateRoutesHelperService {
     const { enableLanguageInPath, includeDefaultLanguageInPath } = this.config
     return (
       enableLanguageInPath === true &&
-      (this.translate.currentLang !== this.translate.defaultLang ||
+      (this.currentLang !== this.fallbackLang ||
         includeDefaultLanguageInPath === true)
     )
   }
 
-  private getDeepestChildRoute(): {
-    skipTranslation: boolean
-    routeTitle?: string
-    params?: Params
-  } {
+  /** True when the current route opts out with `data: { skipTranslation: true }`. */
+  private isTranslationSkipped(): boolean {
     let child = this.activatedRoute.firstChild
     while (child?.firstChild) child = child.firstChild
 
-    /* istanbul ignore next */
-    if (!child?.snapshot) return { skipTranslation: false }
-
-    const { title: dataTitle, skipTranslation = false } = child.snapshot.data
-    const routeTitle =
-      dataTitle || child.snapshot.title || child.snapshot.routeConfig?.title
-    let params = child.snapshot.params
-
-    /* istanbul ignore next */
-    if (
-      this.stateService.isServerSide() &&
-      Object.keys(params || {}).length === 0
-    ) {
-      params = this.extractParamsFromUrl(routeTitle)
-    }
-
-    return { skipTranslation, routeTitle, params }
-  }
-
-  private extractParamsFromUrl(routeTitle?: string): Params {
-    /* istanbul ignore next */
-    if (!routeTitle) return {}
-    return this.matchUrlToRoutePattern(this.getCleanUrl())
-  }
-
-  private getCleanUrl(): string {
-    let url = this.stateService.isServerSide()
-      ? this.document.location?.pathname || ''
-      : this.router.url
-
-    url = url.split('?')[0]
-    const langMatch = url.match(/^\/([a-z]{2})(?:\/|$)/)
-    /* istanbul ignore next */
-    if (langMatch && this.isLanguageCode(langMatch[1])) {
-      url = url.replace(/^\/[a-z]{2}/, '') || '/'
-    }
-    return url
-  }
-
-  /* istanbul ignore next - Complex URL pattern matching with multiple branches - difficult to test exhaustively */
-  private matchUrlToRoutePattern(url: string): Params {
-    const urlSegments = url.split('/').filter((segment) => segment.length > 0)
-    const segmentCount = urlSegments.length
-
-    for (const route of this.routesWithoutWildcard) {
-      if (!route.path) continue
-
-      const routeSegments = route.path
-        .split('/')
-        .filter((segment) => segment.length > 0)
-
-      if (routeSegments.length !== segmentCount) continue
-
-      const routeParams: Params = {}
-      let i = 0
-
-      for (; i < segmentCount; i++) {
-        const routeSegment = routeSegments[i]
-        const urlSegment = urlSegments[i]
-
-        if (routeSegment.startsWith(':')) {
-          routeParams[routeSegment.substring(1)] = urlSegment
-        } else if (routeSegment !== urlSegment) {
-          break
-        }
-      }
-
-      if (i === segmentCount) return routeParams
-    }
-
-    return {}
-  }
-
-  private isLanguageCode(segment: string): boolean {
-    const languages = this.getAvailableLanguages()
-    return languages.includes(segment)
+    return child?.snapshot?.data['skipTranslation'] === true
   }
 
   private async getTranslatedPath(subPath: string): Promise<string> {
-    const cacheKey = `${this.translate.currentLang}:${this._computedConfig.routePrefixDot}${subPath}`
+    const cacheKey = `${this.currentLang}:${this._computedConfig.routePrefixDot}${subPath}`
     return this.getCachedTranslation(
       cacheKey,
       `${this._computedConfig.routePrefixDot}${subPath}`,

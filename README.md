@@ -18,8 +18,12 @@
 
 ## Features
 
-- This service translates titles and route paths.
-- Supports language in the path for route translations.
+- Translates route paths and page titles with `@ngx-translate/core`.
+- Language in the path: `/es/sobreNosotros`.
+- Works with Angular SSR.
+- One provider, `provideNgxTranslateRoutes()`, plus tree-shakable `withX()` features.
+
+> **Upgrading from v3?** See the [migration guide](https://darioegb.github.io/ngx-translate-routes/migration/v3-to-v4).
 
 ## Dependencies
 
@@ -58,176 +62,96 @@ Latest version available for each version of Angular
 
 ## Live Example
 
-You can check how these library work in the next links, on live examples:
-
-- Standalone application with SSR: https://stackblitz.com/edit/ngx-translate-routes-example-standalone
-- Angular with modules: https://stackblitz.com/edit/ngx-translate-routes-example
+The showcase app in this repository runs in two modes from the same code, with SSR and client-only. Try it in the [documentation](https://darioegb.github.io/ngx-translate-routes/), or run it locally (see [Test](#test)).
 
 ## Install
 
 ```bash
-  npm install ngx-translate-routes --save
+npm install ngx-translate-routes @ngx-translate/core @ngx-translate/http-loader
 ```
 
-`@ngx-translate` package is a required dependency
-
-```bash
-  npm install @ngx-translate/core --save
-  npm install @ngx-translate/http-loader --save
-```
+Requires Angular 21+ and `@ngx-translate/core` 18+. For older versions, use ngx-translate-routes 3.
 
 ## Setup
 
-**Step 1:** Add `provideNgxTranslateRoutes` to your standalone application config. Make sure you have configured `ngx-translate` as well.
-
-For applications that are not standalone, you can use `NgxTranslateRoutesModule` instead. Import it into your module and configure it as needed.
+**Step 1:** Add `provideNgxTranslateRoutes` to your application config, next to the ngx-translate configuration.
 
 ```typescript
-import { ApplicationConfig, importProvidersFrom } from '@angular/core'
+import { ApplicationConfig } from '@angular/core'
 import { provideRouter } from '@angular/router'
-import { provideClientHydration } from '@angular/platform-browser'
-import { provideHttpClient, HttpClient, withFetch } from '@angular/common/http'
-import { TranslateModule, TranslateLoader } from '@ngx-translate/core'
+import { provideHttpClient, withFetch } from '@angular/common/http'
+import { provideTranslateService } from '@ngx-translate/core'
+import { provideTranslateHttpLoader } from '@ngx-translate/http-loader'
 import { provideNgxTranslateRoutes } from 'ngx-translate-routes'
-import { TranslateHttpLoader } from '@ngx-translate/http-loader'
 
 import { routes } from './app.routes'
-
-export const httpLoaderFactory = (http: HttpClient) =>
-  new TranslateHttpLoader(http)
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideHttpClient(withFetch()),
     provideRouter(routes),
-    provideClientHydration(),
-    importProvidersFrom(
-      TranslateModule.forRoot({
-        defaultLanguage: 'en',
-        useDefaultLang: true,
-        loader: {
-          provide: TranslateLoader,
-          useFactory: httpLoaderFactory,
-          deps: [HttpClient],
-        },
+    provideTranslateService({
+      fallbackLang: 'en',
+      loader: provideTranslateHttpLoader({
+        prefix: '/assets/i18n/',
+        suffix: '.json',
       }),
-    ),
-    provideNgxTranslateRoutes(), // provideNgxTranslateRoutes added
+    }),
+    provideNgxTranslateRoutes({ availableLanguages: ['en', 'es'] }),
   ],
 }
 ```
 
-If you use version 2.1.4 or above to use module instead of importing the provider, you can import `NgxTranslateRoutesModule` instead of `provideNgxTranslateRoutes` inside `importProvidersFrom`:
+`availableLanguages` must list every language the app supports, so the library can recognise a language in a URL.
+
+### Configuration
+
+The config only has three options:
+
+| Option               | Default     | Description                                          |
+| -------------------- | ----------- | ---------------------------------------------------- |
+| `availableLanguages` | `['en']`    | Every language the app supports                      |
+| `routePrefix`        | `'routes'`  | Top-level key of the route paths in the translations |
+| `onError`            | `undefined` | Called when a translation fails                      |
+
+Everything else is a feature, passed after the config:
+
+| Feature                                                     | What it does                                                    |
+| ----------------------------------------------------------- | --------------------------------------------------------------- |
+| `withLanguageInPath({ includeDefault })`                    | Puts the language in the URL: `/es/sobreNosotros`               |
+| `withQueryParamsTranslation({ routeSuffix, paramsSuffix })` | Translates query parameter names                                |
+| `withRouteTranslationStrategy(strategy, routes)`            | Resolves the key of some routes with your own function          |
+| `withCookieCache({ expirationDays, sameSite })`             | Keeps the translated URL history in cookies, not `localStorage` |
+| `withTitleTranslation({ keyPrefix })`                       | Changes where titles are looked up (`titles` by default)        |
+| `withoutTitleTranslation()`                                 | Leaves the page title to Angular                                |
+| `withSsr()` from `ngx-translate-routes/ssr`                 | Translates routes on the server                                 |
 
 ```typescript
-import { ApplicationConfig, importProvidersFrom } from '@angular/core'
-import { provideRouter } from '@angular/router'
-import { provideClientHydration } from '@angular/platform-browser'
-import { provideHttpClient, HttpClient, withFetch } from '@angular/common/http'
-import { TranslateModule, TranslateLoader } from '@ngx-translate/core'
-import { NgxTranslateRoutesModule } from 'ngx-translate-routes'
-import { TranslateHttpLoader } from '@ngx-translate/http-loader'
+import {
+  provideNgxTranslateRoutes,
+  withLanguageInPath,
+  withCookieCache,
+} from 'ngx-translate-routes'
 
-import { routes } from './app.routes'
-
-export const httpLoaderFactory = (http: HttpClient) =>
-  new TranslateHttpLoader(http)
-
-export const appConfig: ApplicationConfig = {
-  providers: [
-    provideHttpClient(withFetch()),
-    provideRouter(routes),
-    provideClientHydration(),
-    importProvidersFrom(
-      TranslateModule.forRoot({
-        defaultLanguage: 'en',
-        useDefaultLang: true,
-        loader: {
-          provide: TranslateLoader,
-          useFactory: httpLoaderFactory,
-          deps: [HttpClient],
-        },
-      }),
-      NgxTranslateRoutesModule.forRoot(), //NgxTranslateRoutesModule added
-    ),
-  ],
-}
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withLanguageInPath({ includeDefault: true }),
+  withCookieCache({ expirationDays: 7 }),
+)
 ```
 
-In app module when import the module can configure if we don want to to translate routes or title for default the service will translate both features.
-We can pass to forRoot the following object if dont want to translate titles.
+### Server-Side Rendering (SSR)
+
+Add `withSsr()` from the `ngx-translate-routes/ssr` entry point. Put it in the shared `app.config.ts`, it works in the browser and the server:
 
 ```typescript
-NgxTranslateRoutesModule.forRoot({
-  enableTitleTranslate: false,
-})
+import { provideNgxTranslateRoutes } from 'ngx-translate-routes'
+import { withSsr } from 'ngx-translate-routes/ssr'
+
+provideNgxTranslateRoutes({ availableLanguages: ['en', 'es'] }, withSsr())
 ```
 
-### Server-Side Rendering (SSR) Configuration
-
-If you're using Angular SSR, you need to add additional configuration to enable route translation on the server:
-
-```typescript
-provideNgxTranslateRoutes({
-  enableSsrRouteTranslation: true, // Enable SSR route translation
-  availableLanguages: ['en', 'es'], // List of available languages
-})
-```
-
-**Required SSR parameters:**
-
-- `enableSsrRouteTranslation`: Set to `true` to enable route translation in SSR context
-- `availableLanguages`: Array of language codes that your application supports (e.g., `['en', 'es', 'fr']`)
-
-These parameters are **required** for SSR applications to properly translate routes and titles during server-side rendering.
-
-### Default configuration
-
-By default the configuration object is:
-
-```typescript
-{
-  enableRouteTranslate: true,
-  enableTitleTranslate:  true,
-  routePrefix: 'routes',
-  titlePrefix: 'titles',
-  enableQueryParamsTranslate: false,
-  enableLanguageInPath: false,
-  includeDefaultLanguageInPath: false,
-  enableSsrRouteTranslation: false,
-  availableLanguages: [],
-  routeSuffixesWithQueryParams: {
-    route: 'root',
-    params: 'params',
-  },
-  cacheStrategy: 'localStorage', // default cache strategy
-  cookieExpirationDays: 7, // default cookie expiration in days
-}
-```
-
-### NgxTranslateRoutesConfig interface
-
-```typescript
-export interface NgxTranslateRoutesConfig {
-  enableTitleTranslate?: boolean
-  enableRouteTranslate?: boolean
-  enableQueryParamsTranslate?: boolean
-  enableLanguageInPath?: boolean
-  includeDefaultLanguageInPath?: boolean
-  enableSsrRouteTranslation?: boolean
-  availableLanguages?: string[]
-  routePrefix?: string
-  routeSuffixesWithQueryParams?: RouteSuffixesWithQueryParams
-  routesUsingStrategy?: string[]
-  titlePrefix?: string
-  onLanguageChange?: () => void
-  routeTranslationStrategy?: (originalRoute: string) => string
-  cacheStrategy?: 'localStorage' | 'cookie'
-  cookieExpirationDays?: number
-}
-```
-
-**Step 2:** Add error message configuration in JSON file. Ngx-translate and others internationalizations packages manage json files for each idiom thant manage. For example is your application manage english langague you must create in assets/i18n/en.jsone all the titles and routes you need to translate in your application. Every property in the json will be named as we want to discribe route, by example:
+**Step 2:** Add the translations in a JSON file for each language. Every property is named after the route it describes, for example:
 
 ```javascript
   // assets/i18n/en.json
@@ -249,46 +173,37 @@ export interface NgxTranslateRoutesConfig {
 
 ## Use
 
-After configuration you can use the service customizing your routes object as follow example
+Give your routes a `title` that is a key under `titles`:
 
 ```typescript
-// app.routing.modules.ts
+// app.routes.ts
 const routes: Routes = [
-  { path: 'about', component: AboutComponent, data: { title: 'about' } },
-  {
-    path: 'profile',
-    component: MyprofileComponent,
-    data: { title: 'profile' },
-  },
-  {
-    path: 'myaccount',
-    component: MyaccountComponent,
-    data: { title: 'myaccount' },
-  },
+  { path: 'about', component: AboutComponent, title: 'about' },
+  { path: 'profile', component: MyprofileComponent, title: 'profile' },
+  { path: 'myaccount', component: MyaccountComponent, title: 'myaccount' },
   { path: 'dashboard', component: DashboardComponent, title: 'Dashboard' },
 ]
 ```
 
-For translate titles we need to add in data object title value respecting the tree we create for translate titles for example title: **'about'**, will be replace with about value inside json translation file, follow the json in step 2 of cofiguration it title will replace with **About Us**. If we dont add translate for some title we will follow Dashboard example only add title attribute with the final value.
+`title: 'about'` is replaced with the `titles.about` value of the active language, **About Us** in the JSON of step 2. The page title is set by an Angular `TitleStrategy`, so it follows every navigation and also works on the server. A title with no translation, like `Dashboard`, is shown as written.
 
-For translate routes is litle easy we only need to create the route object inside translation follow the json in step 2 of configuration. The route key in translate file must be the same as path string.
+To translate routes, add an object for them in the translation file, as in step 2. The key must be the same as the route path.
+
+> `data: { title: 'about' }`, the v3 way of naming the key, still works but is deprecated and will be removed in v5.
 
 ### Dynamic Title
 
 If you have a dynamic route similar to the following:
 
 ```typescript
-// someRouteFile-routing.module.ts
 {
   path: 'profile/:userId',
   component: ProfileComponent,
-  data: {
-    title: 'users.profile',
-  }
+  title: 'users.profile',
 }
 ```
 
-In the translation file you should respect the same name as the dynamic variable of the routes and the service will generate the translation of the dynamic title by replacing this variable with the corresponding value.
+In the translation file use the same name as the route param, and the library replaces it with the value:
 
 ```javascript
 // assets/i18n/en.json
@@ -304,25 +219,14 @@ In the translation file you should respect the same name as the dynamic variable
 
 ### Query params translation
 
-Skip this configuration if you only wish to translate the path of the route with query parameters without translating the parameters themselves.
+Skip this if you only want to translate the path and keep the original query parameter names.
 
 ```typescript
-// app.modules.ts
-
-@NgModule({
-  imports: [
-    //  Others configurations
-    NgxTranslateRoutesModule.forRoot({
-      enableQueryParamsTranslate: true,
-      // Optional setting
-      routeSuffixesWithQueryParams: {
-        route: 'customRoot',
-        params: 'customParams',
-      },
-    }),
-  ],
-})
-export class AppModule {}
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  // Optional: { routeSuffix: 'customRoot', paramsSuffix: 'customParams' }
+  withQueryParamsTranslation(),
+)
 ```
 
 ```javascript
@@ -331,8 +235,8 @@ export class AppModule {}
     "routes": {
       //  translations
       "example": {
-        "customRoot": "example",
-        "customParams": {
+        "root": "example",
+        "params": {
           "param1": "paramOne"
         }
       }
@@ -340,23 +244,15 @@ export class AppModule {}
   }
 ```
 
-In this example, the library will now perform translations for the query parameters. If you want to skip the query parameter translations, the library will by default translate the path alone while keeping the original name of the query parameters. This allows users to organize their translation keys according to their own preferences or existing structures.
+With the optional suffixes, the keys of the JSON are `customRoot` and `customParams` instead of `root` and `params`.
 
 ### Customizing Route & Title paths
 
 ```typescript
-// app.modules.ts
-
-@NgModule({
-  imports: [
-    //  Others configurations
-    NgxTranslateRoutesModule.forRoot({
-      routePrefix: 'customRoutes',
-      titlePrefix: 'customTitles',
-    }),
-  ],
-})
-export class AppModule {}
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'], routePrefix: 'customRoutes' },
+  withTitleTranslation({ keyPrefix: 'customTitles' }),
+)
 ```
 
 ```javascript
@@ -371,76 +267,50 @@ export class AppModule {}
   }
 ```
 
-In this example, the library will now use customRoutes as the prefix for route translations and customTitles as the prefix for title translations. This allows users to organize their translation keys according to their own preferences or existing structures.
-
 ### Customizing route translation strategy
 
 ```typescript
-@NgModule({
-  imports: [
-    NgxTranslateRoutesModule.forRoot({
-      routeTranslationStrategy: (path: string) => `new-${path}`,
-      routesUsingStrategy: ['products'],
-    }),
-  ],
-})
-export class AppModule {}
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withRouteTranslationStrategy((path: string) => `new-${path}`, ['products']),
+)
 ```
 
-In this example, only the products routes will use the routeTranslationStrategy. For other routes, the default translation will be used.
+Only the `products` routes use the function. For other routes, the default translation is used.
 
-### Customizing language change events
+### Reacting to a language change
+
+Subscribe to `languageChange$`. It emits when the route and the title have been translated for the new language:
 
 ```typescript
-@NgModule({
-  imports: [
-    NgxTranslateRoutesModule.forRoot({
-      onLanguageChange: () => {
-        console.log(
-          'The application language has changed. Perform additional actions here.',
-        )
-        // For example, you could reload translated data or notify components.
-      },
-    }),
-  ],
-})
-export class AppModule {}
-```
+import { inject } from '@angular/core'
+import { NgxTranslateRoutesService } from 'ngx-translate-routes'
 
-With this in mind, you can provide your own function to handle events when the language changes in your application. This allows them to execute custom actions in response to the language change, such as updating data, notifying components, reloading the page, etc.
+inject(NgxTranslateRoutesService).languageChange$.subscribe(() => {
+  // reload translated data, notify components...
+})
+```
 
 ### Customizing cache strategy
 
-You can choose between `localStorage` and `cookie` for caching the translations. If you choose `cookie`, you can also set the expiration time for the cookies.
+The translated URL history is kept in `localStorage`. Use `withCookieCache` to keep it in cookies, with an optional expiration:
 
 ```typescript
-@NgModule({
-  imports: [
-    NgxTranslateRoutesModule.forRoot({
-      cacheStrategy: 'cookie',
-      cookieExpirationDays: 30, // cookies will expire in 30 days
-    }),
-  ],
-})
-export class AppModule {}
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withCookieCache({ expirationDays: 30, sameSite: 'Lax' }),
+)
 ```
-
-In this example, the library will use cookies to cache the translations, and the cookies will expire in 30 days.
 
 ## Language in Path
 
-The library now supports adding the language as part of the route path. To enable this feature, configure the `NgxTranslateRoutesModule` as follows:
+To add the language as part of the route path, use `withLanguageInPath`:
 
 ```typescript
-@NgModule({
-  imports: [
-    NgxTranslateRoutesModule.forRoot({
-      enableLanguageInPath: true, // Enable language in the path
-      includeDefaultLanguageInPath: true, // Include default language in the path
-    }),
-  ],
-})
-export class AppModule {}
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withLanguageInPath({ includeDefault: true }),
+)
 ```
 
 ### Example JSON Configuration
@@ -465,38 +335,33 @@ export class AppModule {}
 
 With this configuration:
 
-- Routes will include the language in the path, e.g., `/en/aboutUs` or `/es/sobreNosotros`.
-- If `includeDefaultLanguageInPath` is set to `true`, the default language (e.g., `en`) will also appear in the path, such as `/en/aboutUs`. If this flag is not set, the default language will not be included in the path (e.g., `/aboutUs`).
+- Routes include the language in the path, e.g., `/en/aboutUs` or `/es/sobreNosotros`.
+- With `includeDefault: true` the default language (e.g., `en`) also appears in the path, such as `/en/aboutUs`. Without it, the default language is not included (e.g., `/aboutUs`).
 
 ## Test
 
-To test the library, you can use the following showcase projects:
+The repository includes a showcase app (`projects/ngx-translate-routes-showcase`) that runs in two modes from the same code:
 
-- **Ngx-translate-routes-showcase**: This project demonstrates the usage of the library in a standard Angular application.
-- **Ngx-translate-routes-ssr-showcase**: This project demonstrates the usage of the library in an Angular application with server-side rendering (SSR).
+- **SSR** (default): uses `withSsr()` from `ngx-translate-routes/ssr`.
+- **Client-only**: the same provider without `withSsr()`, with no server and no hydration.
 
-### Running the Projects
+### Running the showcase
 
 1. Clone the repository and navigate to the project directory.
-2. Install the dependencies by running:
+2. Install the dependencies:
 
 ```bash
-npm install
+pnpm install
 ```
 
-3. To run the standard showcase project, navigate to the `ngx-translate-routes-showcase` directory and execute:
+3. Start the showcase:
 
 ```bash
-ng serve
+pnpm start          # SSR
+pnpm start:client   # client-only
 ```
 
-4. To run the SSR showcase project, navigate to the `ngx-translate-routes-ssr-showcase` directory and execute:
-
-```bash
-npm run dev:ssr
-```
-
-These commands will start the respective projects, and you can view them in your browser at `http://localhost:4200`.
+Then open `http://localhost:4200`.
 
 ## License
 

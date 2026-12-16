@@ -2,17 +2,21 @@
 
 ## Overview
 
-NgxTranslateRoutes is a library for Angular that allows you to manage route translations seamlessly. It is a plugin for `@ngx-translate` and integrates to provide a smooth experience for internationalized applications.
+NgxTranslateRoutes is a library for Angular that translates route paths and page titles. It is a plugin for `@ngx-translate/core`, and it integrates to provide a smooth experience for internationalized applications.
 
-### Live Examples
+```typescript
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withLanguageInPath({ includeDefault: true }),
+)
+```
 
-You can check how this library works in the following links, with live examples:
+### Live Example
 
-- [Live Example on StackBlitz using ngModules (CSR)](https://stackblitz.com/edit/ngx-translate-routes-example)
-- [Live Example on StackBlitz using Standalone Components (SSR)](https://stackblitz.com/edit/ngx-translate-routes-example-standalone)
-
-These examples cover both Client-Side Rendering (CSR) and Server-Side Rendering (SSR) scenarios.
+Try the showcase app, which runs with SSR and client-only, in the documentation.
 
 ### Documentation
 
 [Official Documentation](https://darioegb.github.io/ngx-translate-routes/)
+
+Upgrading from v3? See the [migration guide](https://darioegb.github.io/ngx-translate-routes/migration/v3-to-v4).

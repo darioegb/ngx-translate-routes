@@ -8,8 +8,10 @@ sidebar_position: 2
 
 ## Requirements
 
-- Angular **16+** (standalone apps require Angular 17+)
-- `@ngx-translate/core` **14+**
+- Angular **21+**
+- `@ngx-translate/core` **18+**
+
+On an older Angular or ngx-translate, stay on [version 3](/3.x/installation).
 
 ## Install
 
@@ -73,21 +75,21 @@ For routes with child segments, use an object with a `root` key for the parent s
 
 ## Route Configuration
 
-Add a `data.title` property to every route you want to translate. This key maps to `titles.<value>` in your translation file.
+Give every route you want to translate a `title`. It is a key under `titles` in your translation file.
 
 ```typescript title="app.routes.ts"
 export const routes: Routes = [
   {
     path: 'about',
     component: AboutComponent,
-    data: { title: 'about' },
+    title: 'about', // → titles.about
   },
   {
     path: 'myAccount',
     component: MyAccountComponent,
-    data: { title: 'myaccount' },
+    title: 'myaccount', // → titles.myaccount
   },
-  // Skip translation for specific routes
+  // Keep a title as written
   {
     path: 'dashboard',
     title: 'Dashboard',
@@ -96,3 +98,9 @@ export const routes: Routes = [
   },
 ]
 ```
+
+See [Page Titles](guides/titles) for dynamic titles and how the lookup works.
+
+:::warning `data.title` is deprecated
+The v3 way, `data: { title: 'about' }`, still works in v4 but logs a warning in development and will be removed in v5.
+:::

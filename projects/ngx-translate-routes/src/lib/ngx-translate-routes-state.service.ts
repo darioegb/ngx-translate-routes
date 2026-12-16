@@ -50,7 +50,7 @@ export class NgxTranslateRoutesStateService {
       // Secure requires HTTPS, so only add it when the page is actually served over it.
       const secure =
         this.document.location?.protocol === 'https:' ? '; Secure' : ''
-      this.document.cookie = `${key}=${JSON.stringify(value)}; expires=${expiry.toUTCString()}; path=/; SameSite=${sameSite}${secure}`
+      this.document.cookie = `${key}=${encodeURIComponent(JSON.stringify(value))}; expires=${expiry.toUTCString()}; path=/; SameSite=${sameSite}${secure}`
     } else {
       localStorage.setItem(key, JSON.stringify(value))
     }
@@ -112,10 +112,30 @@ export class NgxTranslateRoutesStateService {
       const matches = this.document.cookie.match(
         new RegExp(`(?:^|; )${this.escapeRegExp(key)}=([^;]*)`),
       )
-      return matches ? (JSON.parse(decodeURIComponent(matches[1])) as T) : null
-    } else {
-      const item = localStorage.getItem(key)
-      return item ? (JSON.parse(item) as T) : null
+      return matches ? this.parseCookieValue<T>(matches[1]) : null
+    }
+
+    return this.parseJson<T>(localStorage.getItem(key))
+  }
+
+  /** Cookies written before v4 were not encoded, so the raw value is the fallback. */
+  private parseCookieValue<T>(raw: string): T | null {
+    let decoded = raw
+    try {
+      decoded = decodeURIComponent(raw)
+    } catch {
+      // Not valid percent-encoding, it can only be an old raw value.
+    }
+    return this.parseJson<T>(decoded) ?? this.parseJson<T>(raw)
+  }
+
+  /** Stored state is only a cache: unreadable content counts as nothing stored. */
+  private parseJson<T>(value: string | null): T | null {
+    if (!value) return null
+    try {
+      return JSON.parse(value) as T
+    } catch {
+      return null
     }
   }
 

@@ -11,16 +11,17 @@ Translate the **names** (keys) of query parameters, not their values.
 ## Enable
 
 ```typescript
-provideNgxTranslateRoutes({
-  enableQueryParamsTranslate: true,
-})
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withQueryParamsTranslation(),
+)
 ```
 
 Only active when the current language differs from the default language.
 
 ## Translation File Structure
 
-Use the `routeSuffixesWithQueryParams` convention (defaults: `route: 'root'`, `params: 'params'`):
+Under each route, the path goes in a `root` key and the parameter names in a `params` key (both configurable, see [Custom Suffixes](#custom-suffixes)):
 
 ```json title="en.json"
 {
@@ -60,11 +61,8 @@ Use the `routeSuffixesWithQueryParams` convention (defaults: `route: 'root'`, `p
 ## Custom Suffixes
 
 ```typescript
-provideNgxTranslateRoutes({
-  enableQueryParamsTranslate: true,
-  routeSuffixesWithQueryParams: {
-    route: 'path', // default: 'root'
-    params: 'query', // default: 'params'
-  },
+withQueryParamsTranslation({
+  routeSuffix: 'path', // default: 'root'
+  paramsSuffix: 'query', // default: 'params'
 })
 ```

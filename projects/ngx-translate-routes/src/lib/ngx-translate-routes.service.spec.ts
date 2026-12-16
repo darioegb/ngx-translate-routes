@@ -1,3 +1,6 @@
+import type { Mock } from 'vitest'
+import { withSsr } from '../../ssr/providers'
+import { provideNgxTranslateRoutes } from './ngx-translate-routes.providers'
 import { provideHttpClientTesting } from '@angular/common/http/testing'
 import { TestBed, fakeAsync, tick } from '@angular/core/testing'
 import { Title } from '@angular/platform-browser'
@@ -8,15 +11,18 @@ import {
   Router,
   RouterEvent,
 } from '@angular/router'
-import { DefaultLangChangeEvent, TranslateService } from '@ngx-translate/core'
+import { LangChangeEvent, TranslateService } from '@ngx-translate/core'
 
-import { ReplaySubject } from 'rxjs'
+import { ReplaySubject, Subject } from 'rxjs'
 import { of } from 'rxjs/internal/observable/of'
 import { DOCUMENT, Location } from '@angular/common'
 import { TRANSLATIONS } from '../test'
-import { NgxTranslateRoutesModule } from './ngx-translate-routes.module'
 import { NgxTranslateRoutesService } from './ngx-translate-routes.service'
 import { NgxTranslateRoutesHelperService } from './ngx-translate-routes-helper.service'
+import { NgxTranslateRoutesTitleStrategy } from './ngx-translate-routes-title.strategy'
+import { NgxTranslateRoutesStateService } from './ngx-translate-routes-state.service'
+import { NGX_TRANSLATE_ROUTES_CONFIG } from './ngx-translate-routes.token'
+import { DEFAULT_CONFIG } from './ngx-translate-routes.constants'
 import {
   provideHttpClient,
   withInterceptorsFromDi,
@@ -27,6 +33,7 @@ import {
   createActivatedRouteMock,
   createLocationMock,
   createTranslateSetup,
+  provideNgxTranslateRoutesFromResolved,
 } from '../test/test-helpers'
 
 describe('NgxTranslateRoutesService', () => {
@@ -39,8 +46,8 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot()],
         providers: [
+          provideNgxTranslateRoutesFromResolved(),
           _ts.envProvider,
           {
             provide: Router,
@@ -74,10 +81,9 @@ describe('NgxTranslateRoutesService', () => {
       expect(service).toBeTruthy()
     })
 
-    it('checkConfigValueAndMakeTranslations should set title and url', fakeAsync(() => {
+    it('checkConfigValueAndMakeTranslations should translate the url', fakeAsync(() => {
       service.checkConfigValueAndMakeTranslations()
       tick()
-      expect(title.getTitle()).toEqual(TRANSLATIONS.en.titles.users.profile)
       expect(location.path()).toEqual('/users/profile/1')
     }))
   })
@@ -89,8 +95,8 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot()],
         providers: [
+          provideNgxTranslateRoutesFromResolved(),
           _ts.envProvider,
           {
             provide: Router,
@@ -157,13 +163,10 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'es')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
+        providers: [
+          provideNgxTranslateRoutesFromResolved({
             enableQueryParamsTranslate: true,
           }),
-        ],
-        providers: [
           _ts.envProvider,
           {
             provide: Router,
@@ -190,7 +193,7 @@ describe('NgxTranslateRoutesService', () => {
       expect(service).toBeTruthy()
     })
 
-    it('checkConfigValueAndMakeTranslations should set title and url', fakeAsync(() => {
+    it('checkConfigValueAndMakeTranslations should translate the url', fakeAsync(() => {
       ;(router.parseUrl as ReturnType<typeof vi.spyOn>).mockReturnValue({
         root: {
           children: {
@@ -204,15 +207,7 @@ describe('NgxTranslateRoutesService', () => {
       eventSubject.next(new NavigationEnd(1, '/about', 'imperative'))
       eventSubject.next(new NavigationStart(1, '/sobreNosotros', 'imperative'))
       tick()
-      expect(title.getTitle()).toEqual(TRANSLATIONS.es.titles.about)
       expect(location.path()).toEqual(`/${TRANSLATIONS.es.routes.about.root}`)
-    }))
-
-    it('should set title without translation if skipTranslation is true', fakeAsync(() => {
-      activatedRoute.firstChild!.snapshot.data['skipTranslation'] = true
-      service.checkConfigValueAndMakeTranslations()
-      tick()
-      expect(title.getTitle()).toEqual('about')
     }))
   })
 
@@ -223,14 +218,10 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
-            enableRouteTranslate: false,
+        providers: [
+          provideNgxTranslateRoutesFromResolved({
             enableTitleTranslate: false,
           }),
-        ],
-        providers: [
           _ts.envProvider,
           {
             provide: Router,
@@ -271,28 +262,22 @@ describe('NgxTranslateRoutesService', () => {
   })
 
   describe('With object config false and mock translateService', () => {
-    const eventSubject = new ReplaySubject<DefaultLangChangeEvent>(1)
+    const eventSubject = new ReplaySubject<LangChangeEvent>(1)
 
     const fakeTranslate = {
       onLangChange: eventSubject.asObservable(),
       use: vi.fn(),
       instant: (_: string) => {},
-      defaultLang: 'en',
+      getFallbackLang: () => 'en',
     }
     let service: NgxTranslateRoutesService
 
     beforeEach(() => {
-      const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
-            enableRouteTranslate: false,
+        providers: [
+          provideNgxTranslateRoutesFromResolved({
             enableTitleTranslate: false,
           }),
-        ],
-        providers: [
-          _ts.envProvider,
           {
             provide: Router,
             useValue: {
@@ -329,46 +314,46 @@ describe('NgxTranslateRoutesService', () => {
     it('should be created', () => {
       expect(service).toBeTruthy()
     })
-
-    it('checkConfigValueAndMakeTranslations should be called when defaultLangChange', () => {
-      vi.spyOn(service, 'checkConfigValueAndMakeTranslations')
-      eventSubject.next({ lang: 'en', translations: [] })
-      eventSubject.next({ lang: 'es', translations: [] })
-      fakeTranslate.onLangChange.subscribe((newLang) => {
-        expect(newLang.lang).toEqual('es')
-        expect(service.checkConfigValueAndMakeTranslations).toHaveBeenCalled()
-      })
-    })
   })
 
-  describe('NgxTranslateRoutesService constructor', () => {
+  describe('NgxTranslateRoutesService language changes', () => {
     let service: NgxTranslateRoutesService
+    let langChange: Subject<LangChangeEvent>
+    let routerEvents: Subject<unknown>
+    let currentLang: string
 
-    const eventSubject = new ReplaySubject<DefaultLangChangeEvent>(1)
-
-    const fakeTranslate = {
-      onLangChange: eventSubject.asObservable(),
-      use: vi.fn(),
-      defaultLang: 'en',
-      currentLang: 'en',
-      store: {
-        translations: {},
-      },
-      get: vi.fn().mockReturnValue(of('translatedPath')),
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 50))
+    const changeLang = async (lang: string) => {
+      currentLang = lang
+      langChange.next({ lang, translations: {} })
+      await flush()
     }
-    const config = {
-      onLanguageChange: vi.fn(),
+    const finishInitialNavigation = async () => {
+      routerEvents.next(new NavigationEnd(1, '/', '/'))
+      await flush()
     }
 
     beforeEach(() => {
-      const _ts = createTranslateSetup(TRANSLATIONS, 'en')
+      langChange = new Subject<LangChangeEvent>()
+      routerEvents = new Subject<unknown>()
+      currentLang = 'en'
+
+      const fakeTranslate = {
+        onLangChange: langChange.asObservable(),
+        use: vi.fn(),
+        getFallbackLang: () => 'en',
+        getCurrentLang: () => currentLang,
+        getLangs: () => [],
+        getTranslations: () => ({}),
+        get: vi.fn().mockReturnValue(of('translatedPath')),
+      }
+
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot(config)],
         providers: [
-          _ts.envProvider,
+          provideNgxTranslateRoutesFromResolved(),
           {
             provide: Router,
-            useValue: createRouterMock([], '/'),
+            useValue: createRouterMock([], '/', routerEvents),
           },
           {
             provide: ActivatedRoute,
@@ -393,26 +378,88 @@ describe('NgxTranslateRoutesService', () => {
       service.init()
     })
 
-    it('should call config.onLanguageChange when default language changes', async () => {
-      eventSubject.next({ lang: 'en', translations: [] })
+    it('should ignore language changes made while the app bootstraps', async () => {
+      const spy = vi.spyOn(service, 'checkConfigValueAndMakeTranslations')
 
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      eventSubject.next({ lang: 'es', translations: [] })
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await changeLang('es')
 
-      expect(config.onLanguageChange).toHaveBeenCalled()
+      expect(spy).not.toHaveBeenCalled()
+    })
+
+    it('should ignore language changes that arrive while the initial translation runs', async () => {
+      // Reload case: the app restores the saved language (translate.use) while the
+      // first NavigationEnd is still being translated. Handling it would clear the
+      // stored translated paths and break back/forward navigation.
+      const helper = TestBed.inject(NgxTranslateRoutesHelperService)
+      let finishTranslation!: () => void
+      vi.spyOn(helper, 'translateRoute').mockReturnValue(
+        new Promise<void>((resolve) => (finishTranslation = resolve)),
+      )
+      await finishInitialNavigation()
+      const spy = vi.spyOn(service, 'checkConfigValueAndMakeTranslations')
+
+      await changeLang('es')
+      finishTranslation()
+      await flush()
+
+      expect(spy).not.toHaveBeenCalled()
+    })
+
+    it('should log a failed initial translation and still handle later language changes', async () => {
+      const helper = TestBed.inject(NgxTranslateRoutesHelperService)
+      const failure = new Error('translation failed')
+      vi.spyOn(helper, 'translateRoute').mockRejectedValueOnce(failure)
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      await finishInitialNavigation()
+      const spy = vi.spyOn(service, 'checkConfigValueAndMakeTranslations')
+
+      await changeLang('es')
+
+      expect(error).toHaveBeenCalledWith(
+        'Error translating the routes:',
+        failure,
+      )
+      expect(spy).toHaveBeenCalledTimes(1)
+      error.mockRestore()
+    })
+
+    it('should handle the first language change after the initial navigation', async () => {
+      await finishInitialNavigation()
+      const spy = vi.spyOn(service, 'checkConfigValueAndMakeTranslations')
+
+      await changeLang('es')
+
+      expect(spy).toHaveBeenCalledTimes(1)
+    })
+
+    it('should ignore a change to the language the URL is already translated with', async () => {
+      await finishInitialNavigation()
+      const spy = vi.spyOn(service, 'checkConfigValueAndMakeTranslations')
+
+      await changeLang('en')
+
+      expect(spy).not.toHaveBeenCalled()
+    })
+
+    it('should translate the page title again when the language changes', async () => {
+      const strategy = TestBed.inject(NgxTranslateRoutesTitleStrategy)
+      const refresh = vi.spyOn(strategy, 'refresh').mockResolvedValue()
+      await finishInitialNavigation()
+
+      await changeLang('es')
+
+      expect(refresh).toHaveBeenCalledTimes(1)
     })
 
     it('should emit on languageChange$ when the language changes', async () => {
+      await finishInitialNavigation()
       const emissions: void[] = []
       service.languageChange$.subscribe(() => emissions.push(undefined))
 
-      eventSubject.next({ lang: 'en', translations: [] })
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      eventSubject.next({ lang: 'es', translations: [] })
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await changeLang('es')
+      await changeLang('en')
 
-      expect(emissions.length).toBeGreaterThan(0)
+      expect(emissions.length).toBe(2)
     })
   })
 
@@ -421,7 +468,6 @@ describe('NgxTranslateRoutesService', () => {
     let location: Location
 
     const config = {
-      enableRouteTranslate: true,
       routeTranslationStrategy: (route: string) => `custom-${route}`,
       routesUsingStrategy: ['test'],
     }
@@ -430,8 +476,8 @@ describe('NgxTranslateRoutesService', () => {
       const locationMock = createLocationMock('/test')
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot(config)],
         providers: [
+          provideNgxTranslateRoutesFromResolved(config),
           _ts.envProvider,
           {
             provide: Router,
@@ -479,8 +525,8 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot()],
         providers: [
+          provideNgxTranslateRoutesFromResolved(),
           _ts.envProvider,
           {
             provide: Router,
@@ -526,8 +572,8 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot(config)],
         providers: [
+          provideNgxTranslateRoutesFromResolved(config),
           _ts.envProvider,
           {
             provide: Router,
@@ -563,8 +609,8 @@ describe('NgxTranslateRoutesService', () => {
       TestBed.resetTestingModule()
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot(config)],
         providers: [
+          provideNgxTranslateRoutesFromResolved(config),
           _ts.envProvider,
           {
             provide: Router,
@@ -604,8 +650,8 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot(config)],
         providers: [
+          provideNgxTranslateRoutesFromResolved(config),
           _ts.envProvider,
           {
             provide: Router,
@@ -642,11 +688,8 @@ describe('NgxTranslateRoutesService', () => {
       TestBed.resetTestingModule()
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot(updatedConfig),
-        ],
         providers: [
+          provideNgxTranslateRoutesFromResolved(updatedConfig),
           _ts.envProvider,
           {
             provide: Router,
@@ -683,15 +726,12 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
+        providers: [
+          provideNgxTranslateRoutesFromResolved({
             enableSsrRouteTranslation: true,
             availableLanguages: ['en', 'es'],
             enableLanguageInPath: true,
           }),
-        ],
-        providers: [
           _ts.envProvider,
           {
             provide: Router,
@@ -702,6 +742,11 @@ describe('NgxTranslateRoutesService', () => {
               ],
               events: of('/'),
               navigateByUrl: (_: any) => {},
+              routerState: {
+                snapshot: {
+                  root: { firstChild: null, children: [], data: {} },
+                },
+              },
               url: '/en/about',
             },
           },
@@ -782,15 +827,10 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
-            enableRouteTranslate: true,
-            enableTitleTranslate: true,
+        providers: [
+          provideNgxTranslateRoutesFromResolved({
             enableLanguageInPath: true,
           }),
-        ],
-        providers: [
           _ts.envProvider,
           {
             provide: Router,
@@ -819,9 +859,6 @@ describe('NgxTranslateRoutesService', () => {
     })
 
     it('checkConfigValueAndMakeTranslations should call helper methods', fakeAsync(() => {
-      const titleSpy = vi
-        .spyOn(helperService, 'translateTitle')
-        .mockReturnValue(Promise.resolve())
       const routeSpy = vi
         .spyOn(helperService, 'translateRoute')
         .mockReturnValue(Promise.resolve())
@@ -829,7 +866,6 @@ describe('NgxTranslateRoutesService', () => {
       service.checkConfigValueAndMakeTranslations()
       tick()
 
-      expect(titleSpy).toHaveBeenCalled()
       expect(routeSpy).toHaveBeenCalled()
     }))
 
@@ -846,9 +882,6 @@ describe('NgxTranslateRoutesService', () => {
     }))
 
     it('should call both title and route translation', fakeAsync(() => {
-      const titleSpy = vi
-        .spyOn(helperService, 'translateTitle')
-        .mockReturnValue(Promise.resolve())
       const routeSpy = vi
         .spyOn(helperService, 'translateRoute')
         .mockReturnValue(Promise.resolve())
@@ -856,7 +889,6 @@ describe('NgxTranslateRoutesService', () => {
       service.checkConfigValueAndMakeTranslations()
       tick()
 
-      expect(titleSpy).toHaveBeenCalled()
       expect(routeSpy).toHaveBeenCalled()
     }))
 
@@ -882,14 +914,8 @@ describe('NgxTranslateRoutesService', () => {
 
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
-            enableRouteTranslate: true,
-            enableTitleTranslate: true,
-          }),
-        ],
         providers: [
+          provideNgxTranslateRoutesFromResolved({}),
           _ts.envProvider,
           {
             provide: Router,
@@ -934,7 +960,7 @@ describe('NgxTranslateRoutesService', () => {
       translate.use('es')
       tick()
 
-      expect(translate.currentLang).toBe('es')
+      expect(translate.getCurrentLang()).toBe('es')
     }))
 
     it('should handle multiple language changes', fakeAsync(() => {
@@ -975,16 +1001,11 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
-            enableRouteTranslate: true,
-            enableTitleTranslate: true,
+        providers: [
+          provideNgxTranslateRoutesFromResolved({
             enableQueryParamsTranslate: true,
             enableLanguageInPath: true,
           }),
-        ],
-        providers: [
           _ts.envProvider,
           {
             provide: Router,
@@ -1048,18 +1069,13 @@ describe('NgxTranslateRoutesService', () => {
     beforeEach(() => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
-            enableRouteTranslate: true,
-            enableTitleTranslate: true,
+        providers: [
+          provideNgxTranslateRoutesFromResolved({
+            enableSsrRouteTranslation: true,
             enableQueryParamsTranslate: true,
             enableLanguageInPath: true,
             availableLanguages: ['en', 'es'],
-            enableSsrRouteTranslation: true,
           }),
-        ],
-        providers: [
           _ts.envProvider,
           {
             provide: Router,
@@ -1079,6 +1095,11 @@ describe('NgxTranslateRoutesService', () => {
               }),
               createUrlTree: () => ({}),
               navigateByUrl: () => Promise.resolve(true),
+              routerState: {
+                snapshot: {
+                  root: { firstChild: null, children: [], data: {} },
+                },
+              },
             },
           },
           {
@@ -1236,14 +1257,8 @@ describe('NgxTranslateRoutesService', () => {
         'en',
       )
       TestBed.configureTestingModule({
-        imports: [
-          _ts.importConfig,
-          NgxTranslateRoutesModule.forRoot({
-            enableRouteTranslate: true,
-            enableTitleTranslate: true,
-          }),
-        ],
         providers: [
+          provideNgxTranslateRoutesFromResolved({}),
           _ts.envProvider,
           { provide: Router, useValue: createRouterMock() },
           { provide: Location, useValue: createLocationMock() },
@@ -1283,8 +1298,8 @@ describe('NgxTranslateRoutesService', () => {
 
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
-        imports: [_ts.importConfig, NgxTranslateRoutesModule.forRoot()],
         providers: [
+          provideNgxTranslateRoutesFromResolved(),
           _ts.envProvider,
           { provide: Router, useValue: routerMock },
           { provide: ActivatedRoute, useValue: createActivatedRouteMock() },
@@ -1314,5 +1329,231 @@ describe('NgxTranslateRoutesService', () => {
         1,
       )
     }))
+  })
+})
+
+describe('NgxTranslateRoutesService direct URLs', () => {
+  let service: NgxTranslateRoutesService
+  let helper: NgxTranslateRoutesHelperService
+  let routerEvents: Subject<unknown>
+  let router: ReturnType<typeof createRouterMock>
+  let stored: unknown
+  let onError: Mock<(error: unknown) => void>
+
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 20))
+  // Only the config: the provider's own initializer would call initForBrowser() a second time.
+  const configFor = (config: Partial<typeof DEFAULT_CONFIG>) => ({
+    provide: NGX_TRANSLATE_ROUTES_CONFIG,
+    useValue: { ...DEFAULT_CONFIG, ...config },
+  })
+  const setup = (locationPath: string) => {
+    routerEvents = new Subject<unknown>()
+    router = createRouterMock([], '/', routerEvents)
+    onError = vi.fn<(error: unknown) => void>()
+    stored = null
+
+    TestBed.configureTestingModule({
+      providers: [
+        configFor({
+          enableLanguageInPath: true,
+          availableLanguages: ['en', 'es'],
+          onError,
+        }),
+        createTranslateSetup(TRANSLATIONS, 'en').envProvider,
+        { provide: Router, useValue: router },
+        { provide: ActivatedRoute, useValue: createActivatedRouteMock() },
+        { provide: Location, useValue: createLocationMock(locationPath) },
+        NgxTranslateRoutesService,
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
+        provideHttpClientTesting(),
+      ],
+    })
+    service = TestBed.inject(NgxTranslateRoutesService)
+    helper = TestBed.inject(NgxTranslateRoutesHelperService)
+    vi.spyOn(
+      TestBed.inject(NgxTranslateRoutesStateService),
+      'getItem',
+    ).mockImplementation(() => stored as never)
+  }
+  const startNavigation = (id: number, url: string) =>
+    routerEvents.next(new NavigationStart(id, url, 'imperative'))
+
+  it('maps a translated URL back to its route on the initial navigation', async () => {
+    setup('/es/perfil')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue({
+      originalPath: 'profile',
+      language: 'es',
+    })
+
+    await service.initForBrowser()
+    startNavigation(1, '/es/perfil')
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/profile', {
+      skipLocationChange: true,
+    })
+  })
+
+  it('keeps the query string of the translated URL', async () => {
+    setup('/es/perfil?a=1&b=2')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue({
+      originalPath: 'profile',
+      language: 'es',
+    })
+
+    await service.initForBrowser()
+    startNavigation(1, '/es/perfil?a=1&b=2')
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/profile?a=1&b=2', {
+      skipLocationChange: true,
+    })
+  })
+
+  it('maps the root', async () => {
+    setup('/es')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue({
+      originalPath: '/',
+      language: 'es',
+    })
+
+    await service.initForBrowser()
+    startNavigation(1, '/es')
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/', {
+      skipLocationChange: true,
+    })
+  })
+
+  it('does nothing for a URL that is not a translated one', async () => {
+    setup('/profile')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue(null)
+
+    await service.initForBrowser()
+    startNavigation(1, '/profile')
+
+    expect(router.navigateByUrl).not.toHaveBeenCalled()
+  })
+
+  it('only maps the initial navigation', async () => {
+    setup('/es/perfil')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue({
+      originalPath: 'profile',
+      language: 'es',
+    })
+
+    await service.initForBrowser()
+    startNavigation(2, '/es/perfil')
+
+    expect(router.navigateByUrl).not.toHaveBeenCalled()
+  })
+
+  it('prefers a stored mapping that points at a different path', async () => {
+    setup('/es/perfil')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue({
+      originalPath: 'profile',
+      language: 'es',
+    })
+    stored = [{ originalPath: '/stored?x=1', translatedPath: '/es/perfil' }]
+
+    await service.initForBrowser()
+    startNavigation(1, '/es/perfil')
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/stored?x=1', {
+      skipLocationChange: true,
+    })
+  })
+
+  it('ignores a stored mapping that points at itself', async () => {
+    // The server stores the translated URL as the original one for the routes it registers.
+    setup('/es/perfil')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue({
+      originalPath: 'profile',
+      language: 'es',
+    })
+    stored = [{ originalPath: '/es/perfil', translatedPath: '/es/perfil' }]
+
+    await service.initForBrowser()
+    startNavigation(1, '/es/perfil')
+
+    expect(router.navigateByUrl).toHaveBeenCalledTimes(1)
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/profile', {
+      skipLocationChange: true,
+    })
+  })
+
+  it('reads the stored state once per navigation', async () => {
+    // The first read consumes the state transferred from the server.
+    setup('/es/perfil')
+    const getItem = vi.spyOn(
+      TestBed.inject(NgxTranslateRoutesStateService),
+      'getItem',
+    )
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue(null)
+
+    await service.initForBrowser()
+    startNavigation(1, '/es/perfil')
+
+    expect(getItem).toHaveBeenCalledTimes(1)
+  })
+
+  it('restores a stored translated URL on popstate', async () => {
+    setup('/es/perfil')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue(null)
+    stored = [{ originalPath: '/users/1', translatedPath: '/es/usuarios/1' }]
+
+    await service.initForBrowser()
+    routerEvents.next(new NavigationStart(5, '/es/usuarios/1', 'popstate'))
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/users/1', {
+      skipLocationChange: true,
+    })
+  })
+
+  it('settles the language of the URL before translating the first navigation', async () => {
+    setup('/perfil')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue({
+      originalPath: 'profile',
+      language: 'es',
+    })
+    const ensure = vi.spyOn(helper, 'ensureCorrectLanguage').mockResolvedValue()
+    vi.spyOn(helper, 'translateRoute').mockResolvedValue()
+
+    await service.initForBrowser()
+    routerEvents.next(new NavigationEnd(2, '/profile', '/profile'))
+    await flush()
+    routerEvents.next(new NavigationEnd(3, '/about', '/about'))
+    await flush()
+
+    expect(ensure).toHaveBeenNthCalledWith(1, 'es')
+    expect(ensure).toHaveBeenNthCalledWith(2, undefined)
+  })
+
+  it('translates the route only once the language is settled', async () => {
+    setup('/perfil')
+    let settle!: () => void
+    vi.spyOn(helper, 'ensureCorrectLanguage').mockReturnValue(
+      new Promise<void>((resolve) => (settle = resolve)),
+    )
+    const route = vi.spyOn(helper, 'translateRoute').mockResolvedValue()
+
+    const pending = service.checkConfigValueAndMakeTranslations()
+    await flush()
+    expect(route).not.toHaveBeenCalled()
+
+    settle()
+    await pending
+
+    expect(route).toHaveBeenCalled()
+  })
+
+  it('still boots when the translated URL cannot be resolved', async () => {
+    setup('/es/perfil')
+    const failure = new Error('translations unavailable')
+    vi.spyOn(helper, 'resolveDirectUrl').mockRejectedValue(failure)
+    const init = vi.spyOn(service, 'init')
+
+    await service.initForBrowser()
+
+    expect(onError).toHaveBeenCalledWith(failure)
+    expect(init).toHaveBeenCalled()
   })
 })

@@ -17,13 +17,13 @@ import LiveDemo from '@site/src/components/LiveDemo'
 ## Características
 
 - ✅ **Traducción de rutas** — reemplaza los segmentos de URL con sus traducciones
-- ✅ **Traducción de títulos** — actualiza `document.title` desde tus archivos de traducción
+- ✅ **Traducción de títulos** — un `TitleStrategy` que actualiza `document.title` desde tus archivos de traducción
 - ✅ **Idioma en la URL** — agrega el locale activo a las URLs (`/es/mi-ruta`)
 - ✅ **Soporte SSR** — compatible con `@angular/ssr`
 - ✅ **Traducción de query params** — traduce los nombres de parámetros de consulta
 - ✅ **Estrategias personalizadas** — sobreescribe la lógica de traducción por ruta
 - ✅ **Múltiples estrategias de caché** — localStorage o cookies
-- ✅ **Standalone** — soporte de primera clase; la API NgModule está deprecada en v3
+- ✅ **Un solo provider** — `provideNgxTranslateRoutes()` más funciones `withX()` que el bundler puede descartar
 
 ## Ejemplos en Vivo
 
@@ -31,23 +31,18 @@ Probá la librería acá mismo - es la misma app de showcase que vive en el repo
 
 <LiveDemo />
 
-También podés abrir estos ejemplos listos para usar:
-
-| Ejemplo                       | Enlace                                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------------------------ |
-| Aplicación Standalone con SSR | [Abrir en Stackblitz](https://stackblitz.com/edit/ngx-translate-routes-example-standalone) |
-| Aplicación con NgModule       | [Abrir en Stackblitz](https://stackblitz.com/edit/ngx-translate-routes-example)            |
+El showcase funciona en dos modos con el mismo código: con SSR y solo cliente. Su código está en la carpeta [`projects/ngx-translate-routes-showcase`](https://github.com/darioegb/ngx-translate-routes/tree/main/projects/ngx-translate-routes-showcase) del repositorio.
 
 ## Cómo Funciona
 
-La librería se conecta a los eventos del router de Angular. En cada `NavigationEnd`, lee el `data.title` de la ruta activa y los segmentos del path, los busca en tus archivos de traducción de `@ngx-translate`, y actualiza tanto la URL como el título del documento — sin disparar una nueva navegación.
+La librería se conecta al router de Angular. Después de cada navegación busca los segmentos del path de la ruta en tus archivos de traducción de `@ngx-translate` y actualiza la URL sin disparar una nueva navegación. Los títulos pasan por un `TitleStrategy`, que el propio router invoca.
 
 ```
-El usuario navega a /about
+El usuario navega a /about   (ruta: title: 'about')
+    ├─▶ TitleStrategy lee title = 'about'
+    │    └─▶ Traduce titles.about → 'Sobre Nosotros'  (document.title)
     └─▶ NavigationEnd se dispara
-         └─▶ NgxTranslateRoutes lee data.title = 'about'
-              ├─▶ Traduce el título  → 'Sobre Nosotros'  (document.title)
-              └─▶ Traduce la ruta    → '/sobreNosotros'  (location.replaceState)
+         └─▶ Traduce la ruta      → '/sobreNosotros'  (location.replaceState)
 ```
 
 ## Compatibilidad

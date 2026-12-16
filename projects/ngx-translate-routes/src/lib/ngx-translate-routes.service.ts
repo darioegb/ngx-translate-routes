@@ -8,12 +8,13 @@ import {
   Route,
   LoadChildrenCallback,
 } from '@angular/router'
-import { filter, skip } from 'rxjs/operators'
+import { filter } from 'rxjs/operators'
 import { Observable, Subject } from 'rxjs'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { RoutePath } from './ngx-translate-routes.interfaces'
 import { NGX_TRANSLATE_ROUTES_CONFIG } from './ngx-translate-routes.token'
 import { NgxTranslateRoutesHelperService } from './ngx-translate-routes-helper.service'
+import { NgxTranslateRoutesTitleStrategy } from './ngx-translate-routes-title.strategy'
 import { lastRouteKey } from './ngx-translate-routes.constants'
 import { NgxTranslateRoutesStateService } from './ngx-translate-routes-state.service'
 
@@ -28,6 +29,9 @@ export class NgxTranslateRoutesService {
   private readonly helperService = inject(NgxTranslateRoutesHelperService)
   private readonly config = inject(NGX_TRANSLATE_ROUTES_CONFIG)
   private readonly stateService = inject(NgxTranslateRoutesStateService)
+  private readonly titleStrategy = inject(NgxTranslateRoutesTitleStrategy, {
+    optional: true,
+  })
   private readonly _destroyRef = inject(DestroyRef)
 
   private readonly _languageChange = new Subject<void>()
@@ -35,9 +39,32 @@ export class NgxTranslateRoutesService {
   readonly languageChange$: Observable<void> =
     this._languageChange.asObservable()
 
+  /**
+   * Set once the initial navigation's translation has finished. Language changes
+   * before that belong to the app's bootstrap (e.g. `translate.use(savedLang)` in a
+   * component, or the language the URL carries) and the initial translation already
+   * applies them. Handling them would run `handleLanguageChange()` mid-bootstrap,
+   * which clears the stored translated paths and breaks back/forward after a reload.
+   */
+  private _initialTranslationDone = false
+  /** Language the current URL and title were last translated with. */
+  private _lastAppliedLang: string | null = null
+  /** The URL the app was opened on, when it is a translated one that has to be mapped back to its route. */
+  private _directUrl: {
+    path: string
+    target: string
+    language: string | null
+  } | null = null
+
   constructor() {
     this.translate.onLangChange
-      .pipe(skip(1), takeUntilDestroyed(this._destroyRef))
+      .pipe(
+        filter(
+          ({ lang }) =>
+            this._initialTranslationDone && lang !== this._lastAppliedLang,
+        ),
+        takeUntilDestroyed(this._destroyRef),
+      )
       .subscribe(() => {
         this.helperService.clearTranslationCache()
         this.handleLanguageChange()
@@ -50,7 +77,7 @@ export class NgxTranslateRoutesService {
     if (!url || url === '/') return
 
     const cleanUrl = url.split('?')[0]
-    const defaultLangPrefix = `/${this.translate.defaultLang}`
+    const defaultLangPrefix = `/${this.translate.getFallbackLang()}`
 
     if (
       this.config.includeDefaultLanguageInPath &&
@@ -195,6 +222,42 @@ export class NgxTranslateRoutesService {
     await this.checkConfigValueAndMakeTranslations()
   }
 
+  /**
+   * Browser bootstrap. Resolves the URL the app was opened on before the initial
+   * navigation, so a translated link works without any stored state, then starts listening.
+   */
+  async initForBrowser(): Promise<void> {
+    await this.resolveDirectUrl()
+    this.init()
+  }
+
+  private async resolveDirectUrl(): Promise<void> {
+    try {
+      const url = this.location.path()
+      const resolved = await this.helperService.resolveDirectUrl(url)
+      if (!resolved) return
+
+      const path = url.split('?')[0]
+      const query = url.slice(path.length)
+      const target = resolved.originalPath.startsWith('/')
+        ? resolved.originalPath
+        : `/${resolved.originalPath}`
+      this._directUrl = {
+        path,
+        target: target + query,
+        language: resolved.language,
+      }
+    } catch (error) {
+      // A failing translation loader must not stop the app from booting.
+      /* istanbul ignore next */
+      if (this.config.onError) {
+        this.config.onError(error)
+      } else {
+        console.error('Error resolving the translated URL:', error)
+      }
+    }
+  }
+
   init(): void {
     const wildcardIndex = this.router.config.findIndex(
       (route) => route.path === '**',
@@ -216,6 +279,12 @@ export class NgxTranslateRoutesService {
           this.handleNavigationStart(event, lastRoute || false)
         } else {
           this.checkConfigValueAndMakeTranslations()
+            .finally(() => {
+              this._initialTranslationDone = true
+            })
+            .catch((error) => {
+              console.error('Error translating the routes:', error)
+            })
         }
       })
   }
@@ -225,21 +294,34 @@ export class NgxTranslateRoutesService {
     event: NavigationStart,
     lastRoute: Route | false,
   ): void {
-    const item = this.stateService.getItem(lastRouteKey)
-    if (event.navigationTrigger === 'popstate' || (event.id === 1 && item)) {
-      const translatedPaths: RoutePath[] = this.getTranslatedPaths()
-      const lastTranslatedPath = translatedPaths.find(
-        (path) => path.translatedPath === event.url,
-      )
+    // Read once: the first read consumes the state the server transferred, so a second
+    // read would fall through to storage, which is empty for a first-time visitor.
+    const item = this.stateService.getItem<RoutePath[]>(lastRouteKey)
+    const isInitial = event.id === 1
+    // A stored mapping that points at itself says nothing, the URL is not an original route.
+    const stored =
+      event.navigationTrigger === 'popstate' || isInitial
+        ? (item ?? []).find(
+            (path) =>
+              path.translatedPath === event.url &&
+              path.originalPath !== path.translatedPath,
+          )
+        : undefined
+    const target =
+      stored?.originalPath ??
+      (isInitial ? this.directUrlTarget(event.url) : null)
 
-      if (lastTranslatedPath) {
-        this.router.navigateByUrl(lastTranslatedPath.originalPath, {
-          skipLocationChange: true,
-        })
-      }
+    if (target) {
+      this.router.navigateByUrl(target, { skipLocationChange: true })
     }
 
     this.restoreWildcardRoute(lastRoute)
+  }
+
+  private directUrlTarget(url: string): string | null {
+    return url.split('?')[0] === this._directUrl?.path
+      ? this._directUrl.target
+      : null
   }
 
   private restoreWildcardRoute(lastRoute: Route | false): void {
@@ -253,18 +335,14 @@ export class NgxTranslateRoutesService {
   }
 
   async checkConfigValueAndMakeTranslations(): Promise<void> {
-    const promises: Promise<void>[] = []
+    // Settle the language first: the route translation reads it, and switching it
+    // from inside the translation would race whatever else uses it.
+    const language = this._directUrl?.language
+    this._directUrl = null
+    await this.helperService.ensureCorrectLanguage(language ?? undefined)
 
-    /* istanbul ignore next */
-    if (this.config.enableTitleTranslate) {
-      promises.push(this.helperService.translateTitle())
-    }
-    /* istanbul ignore next */
-    if (this.config.enableRouteTranslate) {
-      promises.push(this.helperService.translateRoute())
-    }
-
-    await Promise.all(promises)
+    await this.helperService.translateRoute()
+    this._lastAppliedLang = this.translate.getCurrentLang()
   }
 
   /* istanbul ignore next - Language change handling with path restoration */
@@ -278,9 +356,7 @@ export class NgxTranslateRoutesService {
       this.stateService.removeItem(lastRouteKey)
     }
     await this.checkConfigValueAndMakeTranslations()
-    if (this.config.onLanguageChange) {
-      this.config.onLanguageChange()
-    }
+    await this.titleStrategy?.refresh()
     this._languageChange.next()
   }
 

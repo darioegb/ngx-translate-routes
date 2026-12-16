@@ -31,6 +31,10 @@
     "message": "Configuración SSR",
     "description": "The label of footer link with label=SSR Setup linking to /guides/ssr"
   },
+  "link.item.label.Page Titles": {
+    "message": "Títulos de página",
+    "description": "The label of footer link with label=Page Titles linking to /guides/titles"
+  },
   "link.item.label.Query Params": {
     "message": "Query Params",
     "description": "The label of footer link with label=Query Params linking to /guides/query-params"
@@ -42,14 +46,6 @@
   "link.item.label.GitHub": {
     "message": "GitHub",
     "description": "The label of footer link with label=GitHub linking to https://github.com/darioegb/ngx-translate-routes"
-  },
-  "link.item.label.Stackblitz SSR": {
-    "message": "Stackblitz SSR",
-    "description": "The label of footer link with label=Stackblitz SSR linking to https://stackblitz.com/edit/ngx-translate-routes-example-standalone"
-  },
-  "link.item.label.Stackblitz Modules": {
-    "message": "Stackblitz Modules",
-    "description": "The label of footer link with label=Stackblitz Modules linking to https://stackblitz.com/edit/ngx-translate-routes-example"
   },
   "copyright": {
     "message": "Copyright © 2026 Dario Gonzalez. Publicado bajo la Licencia MIT.",

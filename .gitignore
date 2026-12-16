@@ -10,6 +10,9 @@
 # docs: showcase demo is built in CI / via `pnpm docs:demo`
 /docs/static/demo
 
+# docs: StackBlitz project generated from the showcase on every docs build
+/docs/src/components/LiveDemo/project.generated.json
+
 # dependencies
 /node_modules
 

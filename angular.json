@@ -68,16 +68,12 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
-            "outputPath": {
-              "base": "dist/ngx-translate-routes-showcase"
-            },
+            "outputPath": "dist/ngx-translate-routes-showcase",
             "index": "projects/ngx-translate-routes-showcase/src/index.html",
-            "polyfills": [
-              "projects/ngx-translate-routes-showcase/src/polyfills.ts"
-            ],
+            "browser": "projects/ngx-translate-routes-showcase/src/main.ts",
+            "polyfills": ["zone.js"],
             "tsConfig": "projects/ngx-translate-routes-showcase/tsconfig.app.json",
-            "preserveSymlinks": true,
-            "aot": false,
+            "inlineStyleLanguage": "scss",
             "assets": [
               "projects/ngx-translate-routes-showcase/src/favicon.ico",
               "projects/ngx-translate-routes-showcase/src/assets"
@@ -86,117 +82,10 @@
               "projects/ngx-translate-routes-showcase/src/styles.scss"
             ],
             "scripts": [],
-            "extractLicenses": false,
-            "sourceMap": true,
-            "optimization": false,
-            "namedChunks": true,
-            "browser": "projects/ngx-translate-routes-showcase/src/main.ts"
-          },
-          "configurations": {
-            "production": {
-              "fileReplacements": [
-                {
-                  "replace": "projects/ngx-translate-routes-showcase/src/environments/environment.ts",
-                  "with": "projects/ngx-translate-routes-showcase/src/environments/environment.prod.ts"
-                }
-              ],
-              "optimization": true,
-              "outputHashing": "all",
-              "sourceMap": false,
-              "namedChunks": false,
-              "extractLicenses": true,
-              "budgets": [
-                {
-                  "type": "initial",
-                  "maximumWarning": "2mb",
-                  "maximumError": "5mb"
-                },
-                {
-                  "type": "anyComponentStyle",
-                  "maximumWarning": "6kb",
-                  "maximumError": "10kb"
-                }
-              ]
-            },
-            "testing": {
-              "polyfills": "projects/ngx-translate-routes-showcase/src/polyfills.ts"
-            }
-          },
-          "defaultConfiguration": ""
-        },
-        "serve": {
-          "builder": "@angular/build:dev-server",
-          "options": {
-            "buildTarget": "ngx-translate-routes-showcase:build"
-          },
-          "configurations": {
-            "production": {
-              "buildTarget": "ngx-translate-routes-showcase:build:production"
-            }
-          }
-        },
-        "extract-i18n": {
-          "builder": "@angular/build:extract-i18n",
-          "options": {
-            "buildTarget": "ngx-translate-routes-showcase:build"
-          }
-        },
-        "test": {
-          "builder": "@angular/build:unit-test",
-          "options": {
-            "tsConfig": "projects/ngx-translate-routes-showcase/tsconfig.spec.json",
-            "reporters": ["default"],
-            "coverageReporters": ["html", "text-summary"],
-            "setupFiles": [
-              "projects/ngx-translate-routes-showcase/src/test.ts"
-            ],
-            "buildTarget": ":build:testing",
-            "runner": "vitest"
-          }
-        },
-        "lint": {
-          "builder": "@angular-eslint/builder:lint",
-          "options": {
-            "lintFilePatterns": [
-              "projects/ngx-translate-routes-showcase/**/*.ts",
-              "projects/ngx-translate-routes-showcase/**/*.html"
-            ]
-          }
-        }
-      }
-    },
-    "ngx-translate-routes-ssr-showcase": {
-      "projectType": "application",
-      "schematics": {
-        "@schematics/angular:component": {
-          "style": "scss"
-        }
-      },
-      "root": "projects/ngx-translate-routes-ssr-showcase",
-      "sourceRoot": "projects/ngx-translate-routes-ssr-showcase/src",
-      "prefix": "app",
-      "architect": {
-        "build": {
-          "builder": "@angular/build:application",
-          "options": {
-            "outputPath": "dist/ngx-translate-routes-ssr-showcase",
-            "index": "projects/ngx-translate-routes-ssr-showcase/src/index.html",
-            "browser": "projects/ngx-translate-routes-ssr-showcase/src/main.ts",
-            "polyfills": ["zone.js"],
-            "tsConfig": "projects/ngx-translate-routes-ssr-showcase/tsconfig.app.json",
-            "inlineStyleLanguage": "scss",
-            "assets": [
-              "projects/ngx-translate-routes-ssr-showcase/src/favicon.ico",
-              "projects/ngx-translate-routes-ssr-showcase/src/assets"
-            ],
-            "styles": [
-              "projects/ngx-translate-routes-ssr-showcase/src/styles.scss"
-            ],
-            "scripts": [],
-            "server": "projects/ngx-translate-routes-ssr-showcase/src/main.server.ts",
+            "server": "projects/ngx-translate-routes-showcase/src/main.server.ts",
             "prerender": true,
             "ssr": {
-              "entry": "projects/ngx-translate-routes-ssr-showcase/server.ts"
+              "entry": "projects/ngx-translate-routes-showcase/server.ts"
             }
           },
           "configurations": {
@@ -225,6 +114,17 @@
               "optimization": false,
               "extractLicenses": false,
               "polyfills": ["zone.js", "zone.js/testing"]
+            },
+            "client": {
+              "server": false,
+              "ssr": false,
+              "prerender": false,
+              "fileReplacements": [
+                {
+                  "replace": "projects/ngx-translate-routes-showcase/src/app/rendering.providers.ts",
+                  "with": "projects/ngx-translate-routes-showcase/src/app/rendering.providers.client.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -233,10 +133,13 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "ngx-translate-routes-ssr-showcase:build:production"
+              "buildTarget": "ngx-translate-routes-showcase:build:production"
             },
             "development": {
-              "buildTarget": "ngx-translate-routes-ssr-showcase:build:development"
+              "buildTarget": "ngx-translate-routes-showcase:build:development"
+            },
+            "client": {
+              "buildTarget": "ngx-translate-routes-showcase:build:development,client"
             }
           },
           "defaultConfiguration": "development"
@@ -244,13 +147,13 @@
         "extract-i18n": {
           "builder": "@angular/build:extract-i18n",
           "options": {
-            "buildTarget": "ngx-translate-routes-ssr-showcase:build"
+            "buildTarget": "ngx-translate-routes-showcase:build"
           }
         },
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "tsConfig": "projects/ngx-translate-routes-ssr-showcase/tsconfig.spec.json",
+            "tsConfig": "projects/ngx-translate-routes-showcase/tsconfig.spec.json",
             "buildTarget": ":build:testing",
             "runner": "vitest"
           }
@@ -259,8 +162,8 @@
           "builder": "@angular-eslint/builder:lint",
           "options": {
             "lintFilePatterns": [
-              "projects/ngx-translate-routes-ssr-showcase/**/*.ts",
-              "projects/ngx-translate-routes-ssr-showcase/**/*.html"
+              "projects/ngx-translate-routes-showcase/**/*.ts",
+              "projects/ngx-translate-routes-showcase/**/*.html"
             ]
           }
         }
