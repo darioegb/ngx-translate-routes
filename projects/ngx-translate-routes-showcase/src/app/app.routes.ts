@@ -16,23 +16,17 @@ export const routes: Routes = [
   {
     path: 'aboutAs',
     component: AboutComponent,
-    data: {
-      title: 'aboutAs',
-    },
+    title: 'aboutAs',
   },
   {
     path: 'profile',
     component: MyprofileComponent,
-    data: {
-      title: 'profile',
-    },
+    title: 'profile',
   },
   {
     path: 'myAccount',
     component: MyaccountComponent,
-    data: {
-      title: 'myAccount',
-    },
+    title: 'myAccount',
   },
   {
     path: 'users',

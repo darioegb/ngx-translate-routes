@@ -10,16 +10,12 @@ export const usersRoutes: Routes = [
       {
         path: 'profile/:userId',
         component: ProfileComponent,
-        data: {
-          title: 'users.profile',
-        },
+        title: 'users.profile',
       },
       {
         path: 'myAccount',
         component: ListusersComponent,
-        data: {
-          title: 'users.myAccount',
-        },
+        title: 'users.myAccount',
       },
     ],
   },

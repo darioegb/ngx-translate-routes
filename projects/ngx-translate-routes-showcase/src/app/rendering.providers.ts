@@ -2,9 +2,13 @@ import {
   provideClientHydration,
   withNoIncrementalHydration,
 } from '@angular/platform-browser'
-import { provideNgxTranslateRoutesSsr } from 'projects/ngx-translate-routes/ssr/public-api'
+import { provideNgxTranslateRoutes } from 'projects/ngx-translate-routes/src/public-api'
+import { withSsr } from 'projects/ngx-translate-routes/ssr/public-api'
 
-import { translateRoutesConfig } from './translate-routes.config'
+import {
+  translateRoutesConfig,
+  translateRoutesFeatures,
+} from './translate-routes.config'
 
 /**
  * SSR build (default). The `client` build configuration replaces this file
@@ -12,5 +16,9 @@ import { translateRoutesConfig } from './translate-routes.config'
  */
 export const renderingProviders = [
   provideClientHydration(withNoIncrementalHydration()),
-  provideNgxTranslateRoutesSsr(translateRoutesConfig),
+  provideNgxTranslateRoutes(
+    translateRoutesConfig,
+    ...translateRoutesFeatures,
+    withSsr(),
+  ),
 ]

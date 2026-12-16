@@ -13,18 +13,20 @@ const COPIED_FEEDBACK_MS = 1500
 /** Global provider setup shown on the "Setup" tab. */
 export const SETUP_SNIPPET = `import { ApplicationConfig } from '@angular/core'
 import { provideRouter } from '@angular/router'
-import { provideNgxTranslateRoutes } from 'ngx-translate-routes'
+import {
+  provideNgxTranslateRoutes,
+  withLanguageInPath,
+} from 'ngx-translate-routes'
 
 import { routes } from './app.routes'
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(routes),
-    provideNgxTranslateRoutes({
-      enableLanguageInPath: true,
-      includeDefaultLanguageInPath: true,
-      availableLanguages: ['en', 'es'],
-    }),
+    provideNgxTranslateRoutes(
+      { availableLanguages: ['en', 'es'] },
+      withLanguageInPath({ includeDefault: true }),
+    ),
   ],
 }`
 
@@ -39,13 +41,9 @@ export const routes: Routes = [
     component: DashboardComponent,
     data: { skipTranslation: true },
   },
-  { path: 'aboutAs', component: AboutComponent, data: { title: 'aboutAs' } },
-  { path: 'profile', component: ProfileComponent, data: { title: 'profile' } },
-  {
-    path: 'myAccount',
-    component: MyAccountComponent,
-    data: { title: 'myAccount' },
-  },
+  { path: 'aboutAs', component: AboutComponent, title: 'aboutAs' },
+  { path: 'profile', component: ProfileComponent, title: 'profile' },
+  { path: 'myAccount', component: MyAccountComponent, title: 'myAccount' },
   {
     path: 'users',
     loadChildren: () =>

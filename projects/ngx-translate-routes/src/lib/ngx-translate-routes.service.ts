@@ -14,6 +14,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { RoutePath } from './ngx-translate-routes.interfaces'
 import { NGX_TRANSLATE_ROUTES_CONFIG } from './ngx-translate-routes.token'
 import { NgxTranslateRoutesHelperService } from './ngx-translate-routes-helper.service'
+import { NgxTranslateRoutesTitleStrategy } from './ngx-translate-routes-title.strategy'
 import { lastRouteKey } from './ngx-translate-routes.constants'
 import { NgxTranslateRoutesStateService } from './ngx-translate-routes-state.service'
 
@@ -28,6 +29,9 @@ export class NgxTranslateRoutesService {
   private readonly helperService = inject(NgxTranslateRoutesHelperService)
   private readonly config = inject(NGX_TRANSLATE_ROUTES_CONFIG)
   private readonly stateService = inject(NgxTranslateRoutesStateService)
+  private readonly titleStrategy = inject(NgxTranslateRoutesTitleStrategy, {
+    optional: true,
+  })
   private readonly _destroyRef = inject(DestroyRef)
 
   private readonly _languageChange = new Subject<void>()
@@ -228,8 +232,6 @@ export class NgxTranslateRoutesService {
   }
 
   private async resolveDirectUrl(): Promise<void> {
-    if (!this.config.enableRouteTranslate) return
-
     try {
       const url = this.location.path()
       const resolved = await this.helperService.resolveDirectUrl(url)
@@ -329,27 +331,13 @@ export class NgxTranslateRoutesService {
   }
 
   async checkConfigValueAndMakeTranslations(): Promise<void> {
-    const promises: Promise<void>[] = []
+    // Settle the language first: the route translation reads it, and switching it
+    // from inside the translation would race whatever else uses it.
+    const language = this._directUrl?.language
+    this._directUrl = null
+    await this.helperService.ensureCorrectLanguage(language ?? undefined)
 
-    /* istanbul ignore next */
-    if (this.config.enableTitleTranslate || this.config.enableRouteTranslate) {
-      // Settle the language first: title and route are translated concurrently and
-      // both read it, so switching it from inside one of them races the other.
-      const language = this._directUrl?.language
-      this._directUrl = null
-      await this.helperService.ensureCorrectLanguage(language ?? undefined)
-    }
-
-    /* istanbul ignore next */
-    if (this.config.enableTitleTranslate) {
-      promises.push(this.helperService.translateTitle())
-    }
-    /* istanbul ignore next */
-    if (this.config.enableRouteTranslate) {
-      promises.push(this.helperService.translateRoute())
-    }
-
-    await Promise.all(promises)
+    await this.helperService.translateRoute()
     this._lastAppliedLang = this.translate.getCurrentLang()
   }
 
@@ -364,9 +352,7 @@ export class NgxTranslateRoutesService {
       this.stateService.removeItem(lastRouteKey)
     }
     await this.checkConfigValueAndMakeTranslations()
-    if (this.config.onLanguageChange) {
-      this.config.onLanguageChange()
-    }
+    await this.titleStrategy?.refresh()
     this._languageChange.next()
   }
 

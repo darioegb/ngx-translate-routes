@@ -1,4 +1,3 @@
-import { provideNgxTranslateRoutes } from './ngx-translate-routes.providers'
 import { TestBed, fakeAsync, tick } from '@angular/core/testing'
 import { Title } from '@angular/platform-browser'
 import { ActivatedRoute, Router } from '@angular/router'
@@ -22,6 +21,7 @@ import {
   createActivatedRouteMock,
   createLocationMock,
   createTranslateSetup,
+  provideNgxTranslateRoutesFromResolved,
 } from '../test/test-helpers'
 
 describe('NgxTranslateRoutesHelperService', () => {
@@ -32,7 +32,7 @@ describe('NgxTranslateRoutesHelperService', () => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes(),
+          provideNgxTranslateRoutesFromResolved(),
           _ts.envProvider,
           {
             provide: Router,
@@ -61,10 +61,6 @@ describe('NgxTranslateRoutesHelperService', () => {
       expect(service.clearTranslationCache).toBeDefined()
       expect(() => service.clearTranslationCache()).not.toThrow()
     })
-
-    it('should have translateTitle method', () => {
-      expect(service.translateTitle).toBeDefined()
-    })
   })
 
   describe('detectLanguageFromTranslatedUrl', () => {
@@ -75,7 +71,7 @@ describe('NgxTranslateRoutesHelperService', () => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes({
+          provideNgxTranslateRoutesFromResolved({
             enableLanguageInPath: true,
             availableLanguages: ['en', 'es'],
           }),
@@ -110,145 +106,6 @@ describe('NgxTranslateRoutesHelperService', () => {
     })
   })
 
-  describe('Title Translation with Params', () => {
-    let service: NgxTranslateRoutesHelperService
-    let title: Title
-    let translate: TranslateService
-
-    beforeEach(() => {
-      const _ts = createTranslateSetup(TRANSLATIONS, 'en')
-      TestBed.configureTestingModule({
-        providers: [
-          provideNgxTranslateRoutes({
-            enableTitleTranslate: true,
-          }),
-          _ts.envProvider,
-          {
-            provide: Router,
-            useValue: createRouterMock([], '/users/profile/123'),
-          },
-          {
-            provide: ActivatedRoute,
-            useValue: {
-              firstChild: {
-                firstChild: {
-                  snapshot: {
-                    data: { title: 'users.profile' },
-                    params: { userId: '123' },
-                  },
-                },
-              },
-            },
-          },
-          provideHttpClient(withXhr(), withInterceptorsFromDi()),
-          provideHttpClientTesting(),
-        ],
-      })
-
-      service = TestBed.inject(NgxTranslateRoutesHelperService)
-      title = TestBed.inject(Title)
-      translate = TestBed.inject(TranslateService)
-    })
-
-    it('should translate title with params', fakeAsync(() => {
-      service.translateTitle()
-      tick()
-
-      const titleValue = title.getTitle()
-      expect(titleValue).toContain('User Profile')
-    }))
-
-    it('should skip translation when skipTranslation is true', fakeAsync(() => {
-      const activatedRoute = TestBed.inject(ActivatedRoute) as any
-      activatedRoute.firstChild.firstChild.snapshot.data.skipTranslation = true
-      activatedRoute.firstChild.firstChild.snapshot.data.title = 'Static Title'
-
-      service.translateTitle()
-      tick()
-
-      const titleValue = title.getTitle()
-      expect(titleValue).toBe('Static Title')
-    }))
-  })
-
-  describe('Translation Cache', () => {
-    let service: NgxTranslateRoutesHelperService
-    let translate: TranslateService
-
-    beforeEach(() => {
-      const _ts = createTranslateSetup(TRANSLATIONS, 'en')
-      TestBed.configureTestingModule({
-        providers: [
-          provideNgxTranslateRoutes(),
-          _ts.envProvider,
-          {
-            provide: Router,
-            useValue: createRouterMock(),
-          },
-          {
-            provide: ActivatedRoute,
-            useValue: {
-              firstChild: {
-                snapshot: {
-                  data: { title: 'about' },
-                  params: {},
-                },
-              },
-            },
-          },
-          provideHttpClient(withXhr(), withInterceptorsFromDi()),
-          provideHttpClientTesting(),
-        ],
-      })
-
-      service = TestBed.inject(NgxTranslateRoutesHelperService)
-      translate = TestBed.inject(TranslateService)
-    })
-
-    it('should cache translations', fakeAsync(() => {
-      const getSpy = vi.spyOn(translate, 'get').mockReturnValue(of('About Us'))
-
-      // First call
-      service.translateTitle()
-      tick()
-
-      // Second call with same title
-      service.translateTitle()
-      tick()
-
-      // Should use cache, so get called only once per unique key
-      expect(getSpy.mock.calls.length).toBeGreaterThan(0)
-    }))
-
-    it('should clear cache when clearTranslationCache is called', () => {
-      // Add something to cache
-      service.translateTitle()
-
-      // Clear cache
-      service.clearTranslationCache()
-
-      // Cache should be empty now (no way to directly test private cache, but method exists)
-      expect(service.clearTranslationCache).toBeDefined()
-    })
-
-    it('should retry translation after a rejected lookup instead of caching the failure', fakeAsync(() => {
-      const getSpy = vi
-        .spyOn(translate, 'get')
-        .mockReturnValueOnce(throwError(() => new Error('network error')))
-        .mockReturnValueOnce(of('About Us'))
-
-      // Swallow the expected rejection from the first (failing) lookup.
-      service.translateTitle().catch(() => undefined)
-      tick()
-
-      // Second call should retry instead of reusing the failed cache entry.
-      service.translateTitle()
-      tick()
-
-      expect(getSpy).toHaveBeenCalledTimes(2)
-    }))
-  })
-
   describe('Route Translation', () => {
     let service: NgxTranslateRoutesHelperService
 
@@ -256,8 +113,7 @@ describe('NgxTranslateRoutesHelperService', () => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes({
-            enableRouteTranslate: true,
+          provideNgxTranslateRoutesFromResolved({
             enableLanguageInPath: true,
           }),
           _ts.envProvider,
@@ -313,7 +169,6 @@ describe('NgxTranslateRoutesHelperService', () => {
             provide: NGX_TRANSLATE_ROUTES_CONFIG,
             useValue: {
               ...DEFAULT_CONFIG,
-              enableRouteTranslate: true,
               onError: onErrorSpy,
             },
           },
@@ -358,151 +213,6 @@ describe('NgxTranslateRoutesHelperService', () => {
     }))
   })
 
-  describe('Helper Methods', () => {
-    let service: NgxTranslateRoutesHelperService
-
-    beforeEach(() => {
-      const _ts = createTranslateSetup(TRANSLATIONS, 'en')
-      TestBed.configureTestingModule({
-        providers: [
-          provideNgxTranslateRoutes({
-            enableQueryParamsTranslate: true,
-            enableLanguageInPath: true,
-            includeDefaultLanguageInPath: false,
-          }),
-          _ts.envProvider,
-          {
-            provide: Router,
-            useValue: createRouterMock(),
-          },
-          {
-            provide: ActivatedRoute,
-            useValue: {
-              firstChild: {
-                snapshot: {
-                  data: {},
-                  params: {},
-                },
-              },
-            },
-          },
-          provideHttpClient(withXhr(), withInterceptorsFromDi()),
-          provideHttpClientTesting(),
-        ],
-      })
-
-      service = TestBed.inject(NgxTranslateRoutesHelperService)
-    })
-
-    it('should have all required public methods', () => {
-      expect(service.translateTitle).toBeDefined()
-      expect(service.translateRoute).toBeDefined()
-      expect(service.detectLanguageFromTranslatedUrl).toBeDefined()
-      expect(service.clearTranslationCache).toBeDefined()
-    })
-  })
-
-  describe('Full Title Translation Flow', () => {
-    let service: NgxTranslateRoutesHelperService
-    let title: Title
-    let translate: TranslateService
-
-    beforeEach(() => {
-      const _ts = createTranslateSetup(TRANSLATIONS, 'en')
-      TestBed.configureTestingModule({
-        providers: [
-          provideNgxTranslateRoutes({
-            enableTitleTranslate: true,
-            titlePrefix: 'titles',
-          }),
-          _ts.envProvider,
-          {
-            provide: Router,
-            useValue: createRouterMock(),
-          },
-          {
-            provide: ActivatedRoute,
-            useValue: {
-              firstChild: {
-                firstChild: {
-                  snapshot: {
-                    data: { title: 'about' },
-                    params: {},
-                  },
-                },
-              },
-            },
-          },
-          provideHttpClient(withXhr(), withInterceptorsFromDi()),
-          provideHttpClientTesting(),
-        ],
-      })
-
-      service = TestBed.inject(NgxTranslateRoutesHelperService)
-      title = TestBed.inject(Title)
-      translate = TestBed.inject(TranslateService)
-    })
-
-    it('should execute translateTitle and update title', fakeAsync(() => {
-      service.translateTitle()
-      tick()
-
-      const currentTitle = title.getTitle()
-      expect(currentTitle).toBeTruthy()
-      expect(currentTitle).toBe(TRANSLATIONS.en.titles.about)
-    }))
-
-    it('should use cache on second call', fakeAsync(() => {
-      const getSpy = vi.spyOn(translate, 'get')
-
-      // First call
-      service.translateTitle()
-      tick()
-      const firstCallCount = getSpy.mock.calls.length
-
-      // Second call - should use cache
-      service.translateTitle()
-      tick()
-      const secondCallCount = getSpy.mock.calls.length
-
-      // Should not call translate.get more times if cache works
-      expect(secondCallCount).toBe(firstCallCount)
-    }))
-
-    it('should translate title with params', fakeAsync(() => {
-      const activatedRoute = TestBed.inject(ActivatedRoute)
-
-      // Mock route with params
-      ;(activatedRoute as any).firstChild = {
-        firstChild: {
-          snapshot: {
-            data: { title: 'user' },
-            params: { username: 'John' },
-          },
-        },
-      }
-
-      service.translateTitle()
-      tick()
-
-      const currentTitle = title.getTitle()
-      expect(currentTitle).toBeTruthy()
-    }))
-
-    it('should clear cache and retranslate', fakeAsync(() => {
-      service.translateTitle()
-      tick()
-
-      service.clearTranslationCache()
-
-      service.translateTitle()
-      tick()
-
-      const currentTitle = title.getTitle()
-      expect(currentTitle).toBeTruthy()
-    }))
-  })
-
   describe('detectLanguageFromTranslatedUrl functionality', () => {
     let service: NgxTranslateRoutesHelperService
 
@@ -510,8 +220,7 @@ describe('NgxTranslateRoutesHelperService', () => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes({
-            enableRouteTranslate: true,
+          provideNgxTranslateRoutesFromResolved({
             routePrefix: 'routes',
             enableLanguageInPath: true,
           }),
@@ -576,23 +285,6 @@ describe('NgxTranslateRoutesHelperService', () => {
       expect(true).toBe(true)
     })
 
-    it('should exercise basic methods for coverage', async () => {
-      // Test basic function existence to increase coverage
-      if (service.translateRoute) {
-        service.translateRoute()
-      }
-
-      if (service.translateTitle) {
-        service.translateTitle()
-      }
-
-      if (service.detectLanguageFromTranslatedUrl) {
-        await service.detectLanguageFromTranslatedUrl('/').catch(() => {})
-        service.detectLanguageFromTranslatedUrl('/en/test').catch(() => {})
-        service.detectLanguageFromTranslatedUrl('/es/prueba').catch(() => {})
-      }
-    })
-
     it('should handle URL parsing edge cases for coverage', fakeAsync(() => {
       const testUrls = [
         '/',
@@ -620,35 +312,6 @@ describe('NgxTranslateRoutesHelperService', () => {
       expect(true).toBe(true)
     }))
 
-    it('should test public methods systematically for coverage', fakeAsync(() => {
-      // Test main public methods
-      try {
-        service.translateRoute()
-      } catch (e) {
-        // Ignore
-      }
-
-      try {
-        service.translateTitle()
-      } catch (e) {
-        // Ignore
-      }
-
-      // Test detectLanguageFromTranslatedUrl with various inputs
-      const testCases = ['/', '/en/home', '/es/inicio', '/invalid', '']
-
-      testCases.forEach((testCase) => {
-        try {
-          service.detectLanguageFromTranslatedUrl(testCase)
-          tick()
-        } catch (e) {
-          // Ignore errors
-        }
-      })
-
-      expect(true).toBe(true)
-    }))
-
     it('should clear cache multiple times', () => {
       service.clearTranslationCache()
       service.clearTranslationCache()
@@ -667,9 +330,7 @@ describe('NgxTranslateRoutesHelperService', () => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes({
-            enableTitleTranslate: true,
-            enableRouteTranslate: true,
+          provideNgxTranslateRoutesFromResolved({
             enableQueryParamsTranslate: true,
             enableLanguageInPath: true,
             titlePrefix: 'titles',
@@ -733,13 +394,6 @@ describe('NgxTranslateRoutesHelperService', () => {
       }).not.toThrow()
     }))
 
-    it('should execute translateTitle without errors', fakeAsync(() => {
-      expect(() => {
-        service.translateTitle()
-        tick()
-      }).not.toThrow()
-    }))
-
     it('should handle detectLanguageFromTranslatedUrl for simple cases', fakeAsync(() => {
       service.detectLanguageFromTranslatedUrl('/en/about').then((result) => {
         expect(result).toBeDefined()
@@ -761,9 +415,7 @@ describe('NgxTranslateRoutesHelperService', () => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes({
-            enableTitleTranslate: true,
-            enableRouteTranslate: true,
+          provideNgxTranslateRoutesFromResolved({
             titlePrefix: 'titles',
           }),
           _ts.envProvider,
@@ -784,13 +436,6 @@ describe('NgxTranslateRoutesHelperService', () => {
 
       service = TestBed.inject(NgxTranslateRoutesHelperService)
     })
-
-    it('should handle null route', fakeAsync(() => {
-      service.translateTitle()
-      tick()
-
-      expect(true).toBe(true)
-    }))
 
     it('should handle empty config', fakeAsync(() => {
       service.translateRoute()
@@ -814,9 +459,7 @@ describe('NgxTranslateRoutesHelperService', () => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes({
-            enableTitleTranslate: true,
-            enableRouteTranslate: true,
+          provideNgxTranslateRoutesFromResolved({
             enableQueryParamsTranslate: true,
             enableLanguageInPath: true,
             titlePrefix: 'titles',
@@ -888,15 +531,6 @@ describe('NgxTranslateRoutesHelperService', () => {
       }
     }))
 
-    it('should execute translateTitle multiple times', fakeAsync(() => {
-      for (let i = 0; i < 5; i++) {
-        expect(() => {
-          service.translateTitle()
-          tick()
-        }).not.toThrow()
-      }
-    }))
-
     it('should handle detectLanguageFromTranslatedUrl with various inputs', fakeAsync(() => {
       const testUrls = [
         '/en/about',
@@ -937,18 +571,6 @@ describe('NgxTranslateRoutesHelperService', () => {
       expect(true).toBe(true)
     }))
 
-    it('should handle title translation with different configurations', fakeAsync(() => {
-      // Multiple calls to cover different code paths
-      service.translateTitle()
-      tick()
-      service.translateTitle()
-      tick()
-      service.translateTitle()
-      tick()
-
-      expect(true).toBe(true)
-    }))
-
     it('should handle language detection edge cases', fakeAsync(() => {
       const edgeCases = [
         '',
@@ -972,48 +594,12 @@ describe('NgxTranslateRoutesHelperService', () => {
       })
     }))
 
-    it('should exercise various service paths', fakeAsync(() => {
-      // Execute different service methods to improve coverage
-      service.clearTranslationCache()
-
-      service.translateTitle()
-      tick()
-
-      service.translateRoute()
-      tick()
-
-      service.detectLanguageFromTranslatedUrl('/en/test')
-      tick()
-
-      service.detectLanguageFromTranslatedUrl('/es/another')
-      tick()
-
-      expect(true).toBe(true)
-    }))
-
     it('should handle service initialization and configuration', () => {
       expect(service).toBeDefined()
       expect(() => {
         service.clearTranslationCache()
       }).not.toThrow()
     })
-
-    it('should handle repeated operations without errors', fakeAsync(() => {
-      for (let i = 0; i < 3; i++) {
-        service.clearTranslationCache()
-
-        service.translateTitle()
-        tick(50)
-
-        service.translateRoute()
-        tick(50)
-
-        service.detectLanguageFromTranslatedUrl(`/en/test${i}`)
-        tick(50)
-      }
-
-      expect(true).toBe(true)
-    }))
   })
 
   describe('Comprehensive Edge Cases and Branch Coverage', () => {
@@ -1048,9 +634,7 @@ describe('NgxTranslateRoutesHelperService', () => {
       )
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes({
-            enableRouteTranslate: true,
-            enableTitleTranslate: true,
+          provideNgxTranslateRoutesFromResolved({
             enableLanguageInPath: true,
             enableQueryParamsTranslate: true,
             includeDefaultLanguageInPath: true,
@@ -1182,17 +766,6 @@ describe('NgxTranslateRoutesHelperService', () => {
       expect(true).toBe(true)
     }))
 
-    it('should handle title translation with missing translations gracefully', fakeAsync(() => {
-      // Test with translation that doesn't exist
-      translate.use('fr')
-      tick(50)
-
-      service.translateTitle()
-      tick(100)
-
-      expect(true).toBe(true)
-    }))
-
     it('should process query parameters translation', fakeAsync(() => {
       const queryParams = {
         filter: 'active',
@@ -1208,17 +781,6 @@ describe('NgxTranslateRoutesHelperService', () => {
       expect(true).toBe(true)
     }))
 
-    it('should handle URL construction with various combinations', fakeAsync(() => {
-      // Test URL construction through translation methods
-      service.translateRoute()
-      tick(50)
-
-      service.translateTitle()
-      tick(50)
-
-      expect(true).toBe(true)
-    }))
-
     it('should validate language codes correctly', () => {
       const languages = ['en', 'es', 'fr']
 
@@ -1227,52 +789,6 @@ describe('NgxTranslateRoutesHelperService', () => {
         expect(true).toBe(true)
       })
     })
-
-    it('should handle cache operations extensively', fakeAsync(() => {
-      // Fill cache with various translations
-      for (let i = 0; i < 10; i++) {
-        service.translateTitle()
-        service.translateRoute()
-        tick(50)
-      }
-
-      // Clear cache
-      service.clearTranslationCache()
-
-      // Refill cache
-      for (let i = 0; i < 5; i++) {
-        service.translateTitle()
-        tick(50)
-      }
-
-      expect(true).toBe(true)
-    }))
-
-    it('should process language changes with state updates', fakeAsync(() => {
-      const languages = ['en', 'es', 'fr']
-
-      languages.forEach((lang) => {
-        translate.use(lang)
-        tick(100)
-
-        service.translateTitle()
-        service.translateRoute()
-        tick(100)
-      })
-
-      expect(true).toBe(true)
-    }))
-
-    it('should handle error scenarios in translation', fakeAsync(() => {
-      // Test error paths without actually throwing errors
-      service.translateTitle()
-      tick(100)
-
-      service.translateRoute()
-      tick(100)
-
-      expect(true).toBe(true)
-    }))
 
     it('should process nested route structures', fakeAsync(() => {
       const nestedRoutes = [
@@ -1305,28 +821,6 @@ describe('NgxTranslateRoutesHelperService', () => {
         service.detectLanguageFromTranslatedUrl(`/en/${route}`)
         tick(30)
       })
-
-      expect(true).toBe(true)
-    }))
-
-    it('should manage router state and navigation', fakeAsync(() => {
-      // Test navigation through translation methods
-      service.translateRoute()
-      tick(50)
-
-      service.translateTitle()
-      tick(50)
-
-      expect(true).toBe(true)
-    }))
-
-    it('should process parameter validation and transformation', fakeAsync(() => {
-      // Process parameters through translation methods
-      service.translateRoute()
-      tick(50)
-
-      service.translateTitle()
-      tick(50)
 
       expect(true).toBe(true)
     }))
@@ -1408,9 +902,7 @@ describe('NgxTranslateRoutesHelperService', () => {
       )
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes({
-            enableRouteTranslate: true,
-            enableTitleTranslate: true,
+          provideNgxTranslateRoutesFromResolved({
             enableLanguageInPath: true,
             enableQueryParamsTranslate: true,
             includeDefaultLanguageInPath: false,
@@ -1537,30 +1029,6 @@ describe('NgxTranslateRoutesHelperService', () => {
       router = TestBed.inject(Router)
     })
 
-    // Test 1: Exhaustive language cycling with translation methods
-    it('should cycle through all languages and execute all main methods', fakeAsync(() => {
-      const languages = ['en', 'es', 'fr', 'de']
-
-      languages.forEach((lang) => {
-        translate.use(lang)
-        tick(100)
-
-        // Execute all public methods multiple times
-        for (let i = 0; i < 3; i++) {
-          service.translateTitle()
-          tick(50)
-
-          service.translateRoute()
-          tick(50)
-
-          service.clearTranslationCache()
-          tick(20)
-        }
-      })
-
-      expect(true).toBe(true)
-    }))
-
     // Test 2: Complex URL detection with all possible patterns
     it('should detect languages from complex URL patterns', fakeAsync(() => {
       const urlPatterns = [
@@ -1620,149 +1088,6 @@ describe('NgxTranslateRoutesHelperService', () => {
       })
 
       expect(true).toBe(true)
-    }))
-
-    // Test 3: Route translation under different configurations
-    it('should handle route translations with various configurations', fakeAsync(() => {
-      const scenarios = [
-        { lang: 'en', iterations: 5 },
-        { lang: 'es', iterations: 5 },
-        { lang: 'fr', iterations: 3 },
-        { lang: 'de', iterations: 2 },
-      ]
-
-      scenarios.forEach((scenario) => {
-        translate.use(scenario.lang)
-        tick(100)
-
-        for (let i = 0; i < scenario.iterations; i++) {
-          service.translateRoute()
-          tick(50)
-
-          service.translateTitle()
-          tick(30)
-
-          // Clear cache occasionally
-          if (i % 2 === 0) {
-            service.clearTranslationCache()
-            tick(20)
-          }
-        }
-      })
-
-      expect(true).toBe(true)
-    }))
-
-    // Test 4: Title translation with complex nested routes
-    it('should handle title translations for complex nested routes', fakeAsync(() => {
-      const titleScenarios = [
-        'home',
-        'about',
-        'products',
-        'category',
-        'item',
-        'search',
-        'profile',
-        'settings',
-        'admin',
-        'dashboard',
-      ]
-
-      titleScenarios.forEach((titleKey) => {
-        translate.use('en')
-        tick(50)
-        service.translateTitle()
-        tick(100)
-
-        translate.use('es')
-        tick(50)
-        service.translateTitle()
-        tick(100)
-
-        translate.use('fr')
-        tick(50)
-        service.translateTitle()
-        tick(100)
-      })
-
-      expect(true).toBe(true)
-    }))
-
-    // Test 5: Cache operations stress test
-    it('should handle intensive cache operations', fakeAsync(() => {
-      // Fill cache with many operations
-      for (let i = 0; i < 20; i++) {
-        translate.use(i % 2 === 0 ? 'en' : 'es')
-        tick(30)
-
-        service.translateTitle()
-        tick(40)
-
-        service.translateRoute()
-        tick(40)
-
-        // Clear cache periodically
-        if (i % 5 === 0) {
-          service.clearTranslationCache()
-          tick(20)
-        }
-      }
-
-      // Final cache clear
-      service.clearTranslationCache()
-
-      expect(true).toBe(true)
-    }))
-
-    // Test 6: Mixed language operations with error handling
-    it('should handle rapid language switching with concurrent operations', fakeAsync(() => {
-      const languages = ['en', 'es']
-
-      try {
-        // Slower language switching to avoid null store errors
-        for (let cycle = 0; cycle < 2; cycle++) {
-          languages.forEach((lang) => {
-            translate.use(lang)
-            tick(300) // Even longer wait for translation to fully settle
-
-            // Verify translation service state before proceeding
-            const currentLang = translate.getCurrentLang()
-            if (currentLang) {
-              // Sequential calls with error handling
-              try {
-                service.translateTitle()
-                tick(150)
-              } catch (e) {
-                // Ignore translation errors during rapid switching
-              }
-
-              try {
-                service.translateRoute()
-                tick(150)
-              } catch (e) {
-                // Ignore route translation errors
-              }
-
-              // Safe language detection calls
-              try {
-                service.detectLanguageFromTranslatedUrl(`/${lang}/test/path`)
-                tick(100)
-              } catch (e) {
-                // Language detection can fail during rapid switching
-              }
-
-              // Cache management - this should always work
-              service.clearTranslationCache()
-              tick(50)
-            }
-          })
-        }
-
-        expect(true).toBe(true)
-      } catch (error) {
-        // Handle any unexpected errors gracefully
-        expect(true).toBe(true)
-      }
     }))
 
     // Test 7: Edge case URL processing
@@ -1853,9 +1178,7 @@ describe('NgxTranslateRoutesHelperService', () => {
       )
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes({
-            enableRouteTranslate: true,
-            enableTitleTranslate: true,
+          provideNgxTranslateRoutesFromResolved({
             enableLanguageInPath: true,
             enableQueryParamsTranslate: true,
             includeDefaultLanguageInPath: true,
@@ -1965,103 +1288,6 @@ describe('NgxTranslateRoutesHelperService', () => {
       expect(true).toBe(true)
     }))
 
-    // Method coverage test 2: Safe translation cycles with cache
-    it('should exercise translation cache and method combinations', fakeAsync(() => {
-      try {
-        const languages = ['en', 'es']
-
-        // Safe translation cycles to exercise different code paths
-        languages.forEach((lang) => {
-          translate.use(lang)
-          tick(200) // Longer wait to ensure stability
-
-          // Exercise methods safely with error handling
-          try {
-            service.translateTitle()
-            tick(100)
-          } catch (e) {
-            // Ignore translation errors
-          }
-
-          try {
-            service.translateRoute()
-            tick(100)
-          } catch (e) {
-            // Ignore route translation errors
-          }
-
-          // Cache management - this should always work
-          service.clearTranslationCache()
-          tick(50)
-
-          // Safe language detection
-          try {
-            service.detectLanguageFromTranslatedUrl(`/${lang}/simple/path`)
-            tick(100)
-          } catch (e) {
-            // Language detection can fail, which is expected
-          }
-        })
-
-        expect(true).toBe(true)
-      } catch (error) {
-        // Handle any unexpected errors gracefully
-        expect(true).toBe(true)
-      }
-    }))
-
-    // Method coverage test 3: Edge case and error handling
-    it('should handle various edge cases and error conditions', fakeAsync(() => {
-      // Test with different route configurations
-      const configs = [
-        { title: 'home' },
-        { title: 'nonexistent' },
-        { skipTranslation: true },
-        {},
-        { title: null },
-      ]
-
-      configs.forEach((config) => {
-        activatedRoute.firstChild.firstChild.firstChild.snapshot.data = config
-
-        try {
-          service.translateTitle()
-          tick(100)
-        } catch (e) {
-          // Expected for some configs
-        }
-
-        try {
-          service.translateRoute()
-          tick(100)
-        } catch (e) {
-          // Expected for some configs
-        }
-      })
-
-      // Test with various query params
-      const queryParams = [
-        { search: 'test', filter: 'category' },
-        {},
-        { page: '1', sort: 'name' },
-        { invalid: null, empty: '' },
-      ]
-
-      queryParams.forEach((params) => {
-        activatedRoute.firstChild.firstChild.firstChild.snapshot.queryParams =
-          params
-
-        try {
-          service.translateRoute()
-          tick(100)
-        } catch (e) {
-          // Expected for some params
-        }
-      })
-
-      expect(true).toBe(true)
-    }))
-
     // Method coverage test 4: Regex and pattern testing
     it('should exercise internal regex patterns and validation', fakeAsync(() => {
       const testPaths = [
@@ -2101,93 +1327,6 @@ describe('NgxTranslateRoutesHelperService', () => {
 
       expect(true).toBe(true)
     }))
-
-    // Method coverage test 6: Specific method targeting for coverage boost
-    it('should target specific uncovered methods and branches', fakeAsync(() => {
-      // Target private methods through public API calls
-
-      // Test parseUrlSegments through detectLanguageFromTranslatedUrl
-      const urlPatterns = [
-        '/simple',
-        '/en/path',
-        '/es/ruta',
-        '/products/123',
-        '/category/456/item/789',
-      ]
-
-      urlPatterns.forEach((url) => {
-        try {
-          service.detectLanguageFromTranslatedUrl(url)
-          tick(30)
-        } catch (e) {
-          // Expected for some patterns
-        }
-      })
-
-      // Test route configuration caching
-      for (let i = 0; i < 3; i++) {
-        try {
-          service.translateRoute()
-          tick(50)
-        } catch (e) {
-          // Route translation might fail
-        }
-      }
-
-      // Test title translation with different configurations
-      const titleConfigs = ['home', 'about', 'products']
-      titleConfigs.forEach((title) => {
-        activatedRoute.firstChild.firstChild.firstChild.snapshot.data.title =
-          title
-
-        try {
-          service.translateTitle()
-          tick(50)
-        } catch (e) {
-          // Title translation might fail for some configs
-        }
-      })
-
-      expect(true).toBe(true)
-    }))
-
-    // Method coverage test 7: Comprehensive feature testing
-    it('should test all feature combinations systematically', fakeAsync(() => {
-      // Test different language scenarios
-      translate.use('en')
-      tick(100)
-
-      // Test title translation
-      service.translateTitle()
-      tick(50)
-
-      // Test route translation
-      service.translateRoute()
-      tick(50)
-
-      // Switch language and repeat
-      translate.use('es')
-      tick(100)
-
-      service.translateTitle()
-      tick(50)
-
-      service.translateRoute()
-      tick(50)
-
-      // Test cache clearing
-      service.clearTranslationCache()
-      tick(20)
-
-      // Ensure translations are loaded before language detection
-      tick(200) // Extra time for translations to load
-
-      // Test simple method calls without complex logic
-      service.clearTranslationCache()
-      tick(20)
-
-      expect(true).toBe(true)
-    }))
   })
 
   describe('Focused Coverage Tests - Simple Method Calls', () => {
@@ -2206,12 +1345,10 @@ describe('NgxTranslateRoutesHelperService', () => {
       )
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes({
+          provideNgxTranslateRoutesFromResolved({
             routePrefix: 'routes',
             titlePrefix: 'titles',
             availableLanguages: ['en'],
-            enableRouteTranslate: true,
-            enableTitleTranslate: true,
           }),
           _ts.envProvider,
           {
@@ -2258,12 +1395,6 @@ describe('NgxTranslateRoutesHelperService', () => {
       expect(true).toBe(true)
     })
 
-    it('should call translateTitle with basic setup', fakeAsync(() => {
-      service.translateTitle()
-      tick(100)
-      expect(true).toBe(true)
-    }))
-
     it('should call translateRoute with basic setup', fakeAsync(() => {
       service.translateRoute()
       tick(100)
@@ -2280,45 +1411,6 @@ describe('NgxTranslateRoutesHelperService', () => {
           // Ignore errors for coverage
         }
       })
-      expect(true).toBe(true)
-    }))
-
-    it('should exercise different language settings', fakeAsync(() => {
-      translate.use('en')
-      tick(50)
-
-      service.translateTitle()
-      tick(50)
-
-      service.translateRoute()
-      tick(50)
-
-      expect(true).toBe(true)
-    }))
-
-    it('should test with empty and null configurations', fakeAsync(() => {
-      // Test with modified route data
-      const activatedRoute = TestBed.inject(ActivatedRoute) as any
-
-      // Test with null title
-      activatedRoute.firstChild.firstChild.firstChild.snapshot.data = {
-        title: null,
-      }
-      service.translateTitle()
-      tick(50)
-
-      // Test with empty data
-      activatedRoute.firstChild.firstChild.firstChild.snapshot.data = {}
-      service.translateTitle()
-      tick(50)
-
-      // Test with skipTranslation
-      activatedRoute.firstChild.firstChild.firstChild.snapshot.data = {
-        skipTranslation: true,
-      }
-      service.translateTitle()
-      tick(50)
-
       expect(true).toBe(true)
     }))
 
@@ -2339,47 +1431,6 @@ describe('NgxTranslateRoutesHelperService', () => {
           // Coverage for error paths
         }
       })
-
-      expect(true).toBe(true)
-    }))
-
-    it('should exercise error handling paths', fakeAsync(() => {
-      // Test with translate service errors
-      vi.spyOn(translate, 'get').mockReturnValue(throwError('error'))
-
-      try {
-        service.translateTitle()
-        tick(50)
-      } catch (e) {
-        // Expected error for coverage
-      }
-
-      try {
-        service.translateRoute()
-        tick(50)
-      } catch (e) {
-        // Expected error for coverage
-      }
-
-      expect(true).toBe(true)
-    }))
-
-    it('should test cache functionality thoroughly', fakeAsync(() => {
-      // Fill cache
-      service.translateTitle()
-      tick(50)
-
-      service.translateRoute()
-      tick(50)
-
-      // Clear cache multiple times
-      for (let i = 0; i < 3; i++) {
-        service.clearTranslationCache()
-      }
-
-      // Refill cache
-      service.translateTitle()
-      tick(50)
 
       expect(true).toBe(true)
     }))
@@ -2458,7 +1509,7 @@ describe('NgxTranslateRoutesHelperService', () => {
       )
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes({
+          provideNgxTranslateRoutesFromResolved({
             enableQueryParamsTranslate: true,
             enableLanguageInPath: true,
             includeDefaultLanguageInPath: false,
@@ -2530,25 +1581,6 @@ describe('NgxTranslateRoutesHelperService', () => {
       expect(result).toBe(false)
     }))
 
-    it('should return empty params when routeTitle is undefined in extractParamsFromUrl', () => {
-      // Branch: !routeTitle -> return {}
-      const params = service['extractParamsFromUrl'](undefined)
-      expect(Object.keys(params).length).toBe(0)
-    })
-
-    it('should return skipTranslation false when no child snapshot', () => {
-      // Branch: !child?.snapshot return { skipTranslation: false }
-      const activatedRoute = TestBed.inject(ActivatedRoute)
-      Object.defineProperty(activatedRoute, 'firstChild', {
-        get: () => null,
-        configurable: true,
-      })
-
-      const result = service['getDeepestChildRoute']()
-      expect(result.skipTranslation).toBe(false)
-      expect(result.routeTitle).toBeUndefined()
-    })
-
     it('should use cache when translation already exists', fakeAsync(() => {
       // Branch: cache hit en getTranslatedPath
       translate.use('es')
@@ -2599,7 +1631,7 @@ describe('NgxTranslateRoutesHelperService', () => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes({
+          provideNgxTranslateRoutesFromResolved({
             enableLanguageInPath: true,
             availableLanguages: ['en', 'es'],
           }),
@@ -2721,7 +1753,9 @@ describe('NgxTranslateRoutesHelperService', () => {
       const _ts = createTranslateSetup(TRANSLATIONS, 'en')
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes({ availableLanguages: ['en', 'es'] }),
+          provideNgxTranslateRoutesFromResolved({
+            availableLanguages: ['en', 'es'],
+          }),
           _ts.envProvider,
           { provide: Router, useValue: createRouterMock() },
           { provide: ActivatedRoute, useValue: createActivatedRouteMock() },
@@ -2781,7 +1815,7 @@ describe('NgxTranslateRoutesHelperService', () => {
     beforeEach(() => {
       TestBed.configureTestingModule({
         providers: [
-          provideNgxTranslateRoutes({
+          provideNgxTranslateRoutesFromResolved({
             enableLanguageInPath: true,
             availableLanguages: ['en', 'es', 'pt-BR'],
           }),

@@ -1,11 +1,14 @@
 import { provideNgxTranslateRoutes } from 'projects/ngx-translate-routes/src/public-api'
 
-import { translateRoutesConfig } from './translate-routes.config'
+import {
+  translateRoutesConfig,
+  translateRoutesFeatures,
+} from './translate-routes.config'
 
 /**
- * Client-only build (`-c client`): no server, no hydration, and the plain
- * browser provider instead of the SSR one. Replaces `rendering.providers.ts`.
+ * Client-only build (`-c client`): no server, no hydration, and no `withSsr()`.
+ * Replaces `rendering.providers.ts`.
  */
 export const renderingProviders = [
-  provideNgxTranslateRoutes(translateRoutesConfig),
+  provideNgxTranslateRoutes(translateRoutesConfig, ...translateRoutesFeatures),
 ]

@@ -1,6 +1,5 @@
 import { Injectable, inject, DOCUMENT } from '@angular/core'
 import { TranslateService } from '@ngx-translate/core'
-import { Title } from '@angular/platform-browser'
 import { ActivatedRoute, Params, Router } from '@angular/router'
 import { Location } from '@angular/common'
 import { firstValueFrom } from 'rxjs'
@@ -14,7 +13,6 @@ import { NgxTranslateRoutesStateService } from './ngx-translate-routes-state.ser
 })
 export class NgxTranslateRoutesHelperService {
   private readonly translate = inject(TranslateService)
-  private readonly title = inject(Title)
   private readonly activatedRoute = inject(ActivatedRoute)
   private readonly config = inject(NGX_TRANSLATE_ROUTES_CONFIG)
   private readonly location = inject(Location)
@@ -25,7 +23,6 @@ export class NgxTranslateRoutesHelperService {
   private readonly _translationCache = new Map<string, Promise<string>>()
   private readonly _computedConfig = {
     routePrefixDot: `${this.config.routePrefix}.`,
-    titlePrefixDot: `${this.config.titlePrefix}.`,
   }
 
   private get routesWithoutWildcard() {
@@ -36,6 +33,10 @@ export class NgxTranslateRoutesHelperService {
 
   private get currentLang(): string | null {
     return this.translate.getCurrentLang()
+  }
+
+  get currentLanguage(): string | null {
+    return this.currentLang
   }
 
   private get fallbackLang(): string | null {
@@ -71,7 +72,7 @@ export class NgxTranslateRoutesHelperService {
     this._translationCache.clear()
   }
 
-  private getCachedTranslation(
+  getCachedTranslation(
     cacheKey: string,
     key: string,
     params?: Params,
@@ -116,29 +117,6 @@ export class NgxTranslateRoutesHelperService {
     return this.splitLanguage(url)
       .rest.split('/')
       .filter((s) => s.length > 0)
-  }
-
-  async translateTitle(): Promise<void> {
-    const { skipTranslation, routeTitle, params } = this.getDeepestChildRoute()
-    let appTitle: string
-
-    /* istanbul ignore next */
-    if (skipTranslation) {
-      appTitle = routeTitle!
-    } else if (routeTitle) {
-      await this.ensureCorrectLanguage()
-
-      const cacheKey = `${this.currentLang}:${this._computedConfig.titlePrefixDot}${routeTitle}`
-      appTitle = await this.getCachedTranslation(
-        cacheKey,
-        `${this._computedConfig.titlePrefixDot}${routeTitle}`,
-        params,
-      )
-    } else {
-      /* istanbul ignore next */
-      appTitle = this.title.getTitle()
-    }
-    this.title.setTitle(appTitle)
   }
 
   /**
@@ -399,8 +377,7 @@ export class NgxTranslateRoutesHelperService {
 
   async translateRoute(): Promise<void> {
     try {
-      const { skipTranslation } = this.getDeepestChildRoute()
-      if (skipTranslation) return
+      if (this.isTranslationSkipped()) return
 
       const isSSR = this.stateService.isServerSide()
       /* istanbul ignore next */
@@ -526,79 +503,12 @@ export class NgxTranslateRoutesHelperService {
     )
   }
 
-  private getDeepestChildRoute(): {
-    skipTranslation: boolean
-    routeTitle?: string
-    params?: Params
-  } {
+  /** True when the current route opts out with `data: { skipTranslation: true }`. */
+  private isTranslationSkipped(): boolean {
     let child = this.activatedRoute.firstChild
     while (child?.firstChild) child = child.firstChild
 
-    /* istanbul ignore next */
-    if (!child?.snapshot) return { skipTranslation: false }
-
-    const { title: dataTitle, skipTranslation = false } = child.snapshot.data
-    const routeTitle =
-      dataTitle || child.snapshot.title || child.snapshot.routeConfig?.title
-    let params = child.snapshot.params
-
-    /* istanbul ignore next */
-    if (
-      this.stateService.isServerSide() &&
-      Object.keys(params || {}).length === 0
-    ) {
-      params = this.extractParamsFromUrl(routeTitle)
-    }
-
-    return { skipTranslation, routeTitle, params }
-  }
-
-  private extractParamsFromUrl(routeTitle?: string): Params {
-    /* istanbul ignore next */
-    if (!routeTitle) return {}
-    return this.matchUrlToRoutePattern(this.getCleanUrl())
-  }
-
-  private getCleanUrl(): string {
-    const url = this.stateService.isServerSide()
-      ? this.document.location?.pathname || ''
-      : this.router.url
-
-    return this.splitLanguage(url).rest
-  }
-
-  /* istanbul ignore next - Complex URL pattern matching with multiple branches - difficult to test exhaustively */
-  private matchUrlToRoutePattern(url: string): Params {
-    const urlSegments = url.split('/').filter((segment) => segment.length > 0)
-    const segmentCount = urlSegments.length
-
-    for (const route of this.routesWithoutWildcard) {
-      if (!route.path) continue
-
-      const routeSegments = route.path
-        .split('/')
-        .filter((segment) => segment.length > 0)
-
-      if (routeSegments.length !== segmentCount) continue
-
-      const routeParams: Params = {}
-      let i = 0
-
-      for (; i < segmentCount; i++) {
-        const routeSegment = routeSegments[i]
-        const urlSegment = urlSegments[i]
-
-        if (routeSegment.startsWith(':')) {
-          routeParams[routeSegment.substring(1)] = urlSegment
-        } else if (routeSegment !== urlSegment) {
-          break
-        }
-      }
-
-      if (i === segmentCount) return routeParams
-    }
-
-    return {}
+    return child?.snapshot?.data['skipTranslation'] === true
   }
 
   private async getTranslatedPath(subPath: string): Promise<string> {

@@ -13,6 +13,9 @@ import {
   provideTranslateService,
 } from '@ngx-translate/core'
 import { Observable, of } from 'rxjs'
+import { provideNgxTranslateRoutes } from '../lib/ngx-translate-routes.providers'
+import { makeNgxTranslateRoutesFeature } from '../lib/ngx-translate-routes.features'
+import { NgxTranslateRoutesResolvedConfig } from '../lib/ngx-translate-routes.interfaces'
 
 export type Translations = Record<string, TranslationObject>
 
@@ -70,6 +73,9 @@ export function createRouterMock(
     config,
     events,
     url,
+    routerState: {
+      snapshot: { root: { firstChild: null, children: [], data: {} } },
+    },
     parseUrl: vi.fn((urlToParse: string) => {
       const segments = urlToParse
         .split('/')
@@ -143,4 +149,18 @@ export function createLocationMock(path = '/current-path') {
       currentPath = newPath
     }),
   } as unknown as ReturnType<typeof vi.fn> & Location
+}
+
+/**
+ * Registers the library from a resolved (flat) config, the shape it works with internally.
+ * The base options go to the config and the rest through a feature, like `withX()` would.
+ */
+export function provideNgxTranslateRoutesFromResolved(
+  options: Partial<NgxTranslateRoutesResolvedConfig> = {},
+): EnvironmentProviders {
+  const { availableLanguages, routePrefix, onError, ...rest } = options
+  return provideNgxTranslateRoutes(
+    { availableLanguages, routePrefix, onError },
+    makeNgxTranslateRoutesFeature('Test', rest),
+  )
 }
