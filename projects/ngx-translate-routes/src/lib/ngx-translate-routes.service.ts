@@ -45,6 +45,12 @@ export class NgxTranslateRoutesService {
   private _initialTranslationDone = false
   /** Language the current URL and title were last translated with. */
   private _lastAppliedLang: string | null = null
+  /** The URL the app was opened on, when it is a translated one that has to be mapped back to its route. */
+  private _directUrl: {
+    path: string
+    target: string
+    language: string | null
+  } | null = null
 
   constructor() {
     this.translate.onLangChange
@@ -212,6 +218,44 @@ export class NgxTranslateRoutesService {
     await this.checkConfigValueAndMakeTranslations()
   }
 
+  /**
+   * Browser bootstrap. Resolves the URL the app was opened on before the initial
+   * navigation, so a translated link works without any stored state, then starts listening.
+   */
+  async initForBrowser(): Promise<void> {
+    await this.resolveDirectUrl()
+    this.init()
+  }
+
+  private async resolveDirectUrl(): Promise<void> {
+    if (!this.config.enableRouteTranslate) return
+
+    try {
+      const url = this.location.path()
+      const resolved = await this.helperService.resolveDirectUrl(url)
+      if (!resolved) return
+
+      const path = url.split('?')[0]
+      const query = url.slice(path.length)
+      const target = resolved.originalPath.startsWith('/')
+        ? resolved.originalPath
+        : `/${resolved.originalPath}`
+      this._directUrl = {
+        path,
+        target: target + query,
+        language: resolved.language,
+      }
+    } catch (error) {
+      // A failing translation loader must not stop the app from booting.
+      /* istanbul ignore next */
+      if (this.config.onError) {
+        this.config.onError(error)
+      } else {
+        console.error('Error resolving the translated URL:', error)
+      }
+    }
+  }
+
   init(): void {
     const wildcardIndex = this.router.config.findIndex(
       (route) => route.path === '**',
@@ -244,21 +288,34 @@ export class NgxTranslateRoutesService {
     event: NavigationStart,
     lastRoute: Route | false,
   ): void {
-    const item = this.stateService.getItem(lastRouteKey)
-    if (event.navigationTrigger === 'popstate' || (event.id === 1 && item)) {
-      const translatedPaths: RoutePath[] = this.getTranslatedPaths()
-      const lastTranslatedPath = translatedPaths.find(
-        (path) => path.translatedPath === event.url,
-      )
+    // Read once: the first read consumes the state the server transferred, so a second
+    // read would fall through to storage, which is empty for a first-time visitor.
+    const item = this.stateService.getItem<RoutePath[]>(lastRouteKey)
+    const isInitial = event.id === 1
+    // A stored mapping that points at itself says nothing, the URL is not an original route.
+    const stored =
+      event.navigationTrigger === 'popstate' || isInitial
+        ? (item ?? []).find(
+            (path) =>
+              path.translatedPath === event.url &&
+              path.originalPath !== path.translatedPath,
+          )
+        : undefined
+    const target =
+      stored?.originalPath ??
+      (isInitial ? this.directUrlTarget(event.url) : null)
 
-      if (lastTranslatedPath) {
-        this.router.navigateByUrl(lastTranslatedPath.originalPath, {
-          skipLocationChange: true,
-        })
-      }
+    if (target) {
+      this.router.navigateByUrl(target, { skipLocationChange: true })
     }
 
     this.restoreWildcardRoute(lastRoute)
+  }
+
+  private directUrlTarget(url: string): string | null {
+    return this._directUrl && url.split('?')[0] === this._directUrl.path
+      ? this._directUrl.target
+      : null
   }
 
   private restoreWildcardRoute(lastRoute: Route | false): void {
@@ -273,6 +330,15 @@ export class NgxTranslateRoutesService {
 
   async checkConfigValueAndMakeTranslations(): Promise<void> {
     const promises: Promise<void>[] = []
+
+    /* istanbul ignore next */
+    if (this.config.enableTitleTranslate || this.config.enableRouteTranslate) {
+      // Settle the language first: title and route are translated concurrently and
+      // both read it, so switching it from inside one of them races the other.
+      const language = this._directUrl?.language
+      this._directUrl = null
+      await this.helperService.ensureCorrectLanguage(language ?? undefined)
+    }
 
     /* istanbul ignore next */
     if (this.config.enableTitleTranslate) {

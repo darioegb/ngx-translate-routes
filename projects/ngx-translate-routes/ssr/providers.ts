@@ -38,7 +38,7 @@ export function provideNgxTranslateRoutesSsr(
       const service = inject(NgxTranslateRoutesService)
 
       if (isPlatformBrowser(platformId)) {
-        service.init()
+        await service.initForBrowser()
       } else if (isPlatformServer(platformId)) {
         await service.initForSsr()
         service.init()

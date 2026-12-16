@@ -43,15 +43,17 @@ export class NgxTranslateRoutesHelperService {
     return this.translate.getFallbackLang()
   }
 
+  /**
+   * `getLangs()` only lists the languages loaded so far (often just the fallback while
+   * the app boots), so the configured ones are added to know about the rest.
+   */
   private getAvailableLanguages(): string[] {
-    const languages = this.translate.getLangs()
-
-    /* istanbul ignore next */
-    if (!languages.length) {
-      return this.config.availableLanguages || ['en']
-    }
-
-    return [...languages]
+    return [
+      ...new Set([
+        ...this.translate.getLangs(),
+        ...(this.config.availableLanguages ?? []),
+      ]),
+    ]
   }
 
   private getRouteTranslations(
@@ -120,10 +122,17 @@ export class NgxTranslateRoutesHelperService {
     this.title.setTitle(appTitle)
   }
 
-  private async ensureCorrectLanguage(): Promise<void> {
-    const currentUrl = this.stateService.isServerSide()
-      ? this.document.location?.pathname || ''
-      : globalThis.location.pathname
+  /**
+   * Makes the current language match the URL before anything is translated with it.
+   * `hint` is the language already resolved for a direct URL that carries no
+   * language prefix (e.g. `/perfil`).
+   */
+  async ensureCorrectLanguage(hint?: string): Promise<void> {
+    const currentUrl = (
+      this.stateService.isServerSide()
+        ? this.document.location?.pathname || ''
+        : this.location.path()
+    ).split('?')[0]
     const langMatch = currentUrl.match(this._langRegex)
 
     let detectedLang: string | undefined
@@ -131,6 +140,8 @@ export class NgxTranslateRoutesHelperService {
     /* istanbul ignore if */
     if (langMatch) {
       detectedLang = langMatch[1]
+    } else if (hint) {
+      detectedLang = hint
       /* istanbul ignore else - SSR-specific branch difficult to test in browser environment */
     } else if (
       this.stateService.isServerSide() &&
@@ -158,12 +169,10 @@ export class NgxTranslateRoutesHelperService {
     if (!urlSegments.length) return undefined
 
     const routePrefix = this.config.routePrefix || 'routes'
-    const languages = this.getAvailableLanguages().filter(
-      (lang) => lang !== this.fallbackLang,
-    )
+    const languages = this.getAvailableLanguages()
     const [firstSegment, secondSegment] = urlSegments
 
-    await this.loadMissingTranslations(languages, routePrefix)
+    await this.loadMissingTranslations(languages)
 
     for (const lang of languages) {
       const translations = this.getRouteTranslations(lang, routePrefix)
@@ -182,12 +191,11 @@ export class NgxTranslateRoutesHelperService {
   }
 
   /* istanbul ignore next */
-  private async loadMissingTranslations(
-    languages: string[],
-    routePrefix: string,
-  ): Promise<void> {
+  private async loadMissingTranslations(languages: string[]): Promise<void> {
+    // A language that loaded without a routes section simply has none to offer,
+    // reloading it would not change that.
     const missingLangs = languages.filter(
-      (lang) => !this.getRouteTranslations(lang, routePrefix),
+      (lang) => !this.translate.getTranslations(lang),
     )
     if (missingLangs.length) {
       await Promise.all(
@@ -244,6 +252,45 @@ export class NgxTranslateRoutesHelperService {
       }
     }
     return false
+  }
+
+  /**
+   * Resolves a URL that was opened directly (shared link, new tab, reload without
+   * stored state) back to the route it belongs to. Handles `/en/profile`, `/es/perfil`
+   * and `/perfil`. Returns `null` when the URL already is an original route or is unknown.
+   * `originalPath` has no leading slash, except for the root which is `/`.
+   */
+  async resolveDirectUrl(
+    pathname: string,
+  ): Promise<{ originalPath: string; language: string | null } | null> {
+    const clean = pathname.split('?')[0]
+    const prefix = clean.match(this._langRegex)?.[1]
+    const hasPrefix = !!prefix && this.getAvailableLanguages().includes(prefix)
+    const rest = hasPrefix
+      ? clean.replace(/^\/[a-z]{2}(-[A-Z]{2})?/, '') || '/'
+      : clean
+    const firstSegment = rest.split('/')[1]
+
+    if (!firstSegment) {
+      return hasPrefix ? { originalPath: '/', language: prefix } : null
+    }
+
+    if (this.isKnownRoute(firstSegment)) {
+      return hasPrefix
+        ? { originalPath: rest.slice(1), language: prefix }
+        : null
+    }
+
+    const detected = await this.detectLanguageFromTranslatedUrl(rest)
+    if (!detected || (hasPrefix && detected.language !== prefix)) return null
+    return detected
+  }
+
+  private isKnownRoute(firstSegment: string): boolean {
+    return this.routesWithoutWildcard.some((route) => {
+      const routeSegment = route.path!.split('/')[0]
+      return routeSegment === firstSegment || routeSegment.startsWith(':')
+    })
   }
 
   /* istanbul ignore next - Complex SSR translation detection - difficult to test all branches in browser environment */

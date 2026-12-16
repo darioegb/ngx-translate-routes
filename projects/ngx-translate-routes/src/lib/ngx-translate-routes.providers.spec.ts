@@ -21,22 +21,22 @@ describe('provideNgxTranslateRoutes', () => {
     expect(config.enableTitleTranslate).toBe(true)
   })
 
-  it('should call init() on the browser platform', async () => {
-    const initSpy = vi.fn()
+  it('should call initForBrowser() on the browser platform', async () => {
+    const initForBrowserSpy = vi.fn().mockResolvedValue(undefined)
     TestBed.configureTestingModule({
       providers: [
         provideNgxTranslateRoutes(),
         { provide: PLATFORM_ID, useValue: 'browser' },
         {
           provide: NgxTranslateRoutesService,
-          useValue: { init: initSpy, initForSsr: vi.fn() },
+          useValue: { initForBrowser: initForBrowserSpy, initForSsr: vi.fn() },
         },
       ],
     })
 
     await TestBed.inject(ApplicationInitStatus).donePromise
 
-    expect(initSpy).toHaveBeenCalled()
+    expect(initForBrowserSpy).toHaveBeenCalled()
   })
 
   it('should call initForSsr() then init() on the server platform', async () => {

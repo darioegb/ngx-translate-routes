@@ -71,9 +71,13 @@ export class AppComponent implements OnInit {
         )
         .subscribe(() => this.trackLocation())
       // Language change re-translates the current URL + title without navigating.
+      // A link such as /es/perfil also switches the language, so keep the selector in step.
       this.translate.onLangChange
         .pipe(takeUntilDestroyed())
-        .subscribe(() => this.trackLocation())
+        .subscribe(({ lang }) => {
+          this.language = lang
+          this.trackLocation()
+        })
     }
   }
 

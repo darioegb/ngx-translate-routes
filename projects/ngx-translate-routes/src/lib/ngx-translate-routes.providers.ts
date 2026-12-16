@@ -32,7 +32,7 @@ export function provideNgxTranslateRoutes(
       const translateRoutesService = inject(NgxTranslateRoutesService)
 
       if (isPlatformBrowser(platformId)) {
-        translateRoutesService.init()
+        await translateRoutesService.initForBrowser()
       } else if (isPlatformServer(platformId)) {
         await translateRoutesService.initForSsr()
         translateRoutesService.init()

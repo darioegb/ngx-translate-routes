@@ -19,6 +19,9 @@ import { DOCUMENT, Location } from '@angular/common'
 import { TRANSLATIONS } from '../test'
 import { NgxTranslateRoutesService } from './ngx-translate-routes.service'
 import { NgxTranslateRoutesHelperService } from './ngx-translate-routes-helper.service'
+import { NgxTranslateRoutesStateService } from './ngx-translate-routes-state.service'
+import { NGX_TRANSLATE_ROUTES_CONFIG } from './ngx-translate-routes.token'
+import { DEFAULT_CONFIG } from './ngx-translate-routes.constants'
 import {
   provideHttpClient,
   withInterceptorsFromDi,
@@ -1328,5 +1331,259 @@ describe('NgxTranslateRoutesService', () => {
         1,
       )
     }))
+  })
+})
+
+describe('NgxTranslateRoutesService direct URLs', () => {
+  let service: NgxTranslateRoutesService
+  let helper: NgxTranslateRoutesHelperService
+  let routerEvents: Subject<unknown>
+  let router: ReturnType<typeof createRouterMock>
+  let stored: unknown
+  let onError: Mock<(error: unknown) => void>
+
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 20))
+  // Only the config: the provider's own initializer would call initForBrowser() a second time.
+  const configFor = (config: Partial<typeof DEFAULT_CONFIG>) => ({
+    provide: NGX_TRANSLATE_ROUTES_CONFIG,
+    useValue: { ...DEFAULT_CONFIG, ...config },
+  })
+  const setup = (locationPath: string) => {
+    routerEvents = new Subject<unknown>()
+    router = createRouterMock([], '/', routerEvents)
+    onError = vi.fn<(error: unknown) => void>()
+    stored = null
+
+    TestBed.configureTestingModule({
+      providers: [
+        configFor({
+          enableLanguageInPath: true,
+          availableLanguages: ['en', 'es'],
+          onError,
+        }),
+        createTranslateSetup(TRANSLATIONS, 'en').envProvider,
+        { provide: Router, useValue: router },
+        { provide: ActivatedRoute, useValue: createActivatedRouteMock() },
+        { provide: Location, useValue: createLocationMock(locationPath) },
+        NgxTranslateRoutesService,
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
+        provideHttpClientTesting(),
+      ],
+    })
+    service = TestBed.inject(NgxTranslateRoutesService)
+    helper = TestBed.inject(NgxTranslateRoutesHelperService)
+    vi.spyOn(
+      TestBed.inject(NgxTranslateRoutesStateService),
+      'getItem',
+    ).mockImplementation(() => stored as never)
+  }
+  const startNavigation = (id: number, url: string) =>
+    routerEvents.next(new NavigationStart(id, url, 'imperative'))
+
+  it('maps a translated URL back to its route on the initial navigation', async () => {
+    setup('/es/perfil')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue({
+      originalPath: 'profile',
+      language: 'es',
+    })
+
+    await service.initForBrowser()
+    startNavigation(1, '/es/perfil')
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/profile', {
+      skipLocationChange: true,
+    })
+  })
+
+  it('keeps the query string of the translated URL', async () => {
+    setup('/es/perfil?a=1&b=2')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue({
+      originalPath: 'profile',
+      language: 'es',
+    })
+
+    await service.initForBrowser()
+    startNavigation(1, '/es/perfil?a=1&b=2')
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/profile?a=1&b=2', {
+      skipLocationChange: true,
+    })
+  })
+
+  it('maps the root', async () => {
+    setup('/es')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue({
+      originalPath: '/',
+      language: 'es',
+    })
+
+    await service.initForBrowser()
+    startNavigation(1, '/es')
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/', {
+      skipLocationChange: true,
+    })
+  })
+
+  it('does nothing for a URL that is not a translated one', async () => {
+    setup('/profile')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue(null)
+
+    await service.initForBrowser()
+    startNavigation(1, '/profile')
+
+    expect(router.navigateByUrl).not.toHaveBeenCalled()
+  })
+
+  it('only maps the initial navigation', async () => {
+    setup('/es/perfil')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue({
+      originalPath: 'profile',
+      language: 'es',
+    })
+
+    await service.initForBrowser()
+    startNavigation(2, '/es/perfil')
+
+    expect(router.navigateByUrl).not.toHaveBeenCalled()
+  })
+
+  it('prefers a stored mapping that points at a different path', async () => {
+    setup('/es/perfil')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue({
+      originalPath: 'profile',
+      language: 'es',
+    })
+    stored = [{ originalPath: '/stored?x=1', translatedPath: '/es/perfil' }]
+
+    await service.initForBrowser()
+    startNavigation(1, '/es/perfil')
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/stored?x=1', {
+      skipLocationChange: true,
+    })
+  })
+
+  it('ignores a stored mapping that points at itself', async () => {
+    // The server stores the translated URL as the original one for the routes it registers.
+    setup('/es/perfil')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue({
+      originalPath: 'profile',
+      language: 'es',
+    })
+    stored = [{ originalPath: '/es/perfil', translatedPath: '/es/perfil' }]
+
+    await service.initForBrowser()
+    startNavigation(1, '/es/perfil')
+
+    expect(router.navigateByUrl).toHaveBeenCalledTimes(1)
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/profile', {
+      skipLocationChange: true,
+    })
+  })
+
+  it('reads the stored state once per navigation', async () => {
+    // The first read consumes the state transferred from the server.
+    setup('/es/perfil')
+    const getItem = vi.spyOn(
+      TestBed.inject(NgxTranslateRoutesStateService),
+      'getItem',
+    )
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue(null)
+
+    await service.initForBrowser()
+    startNavigation(1, '/es/perfil')
+
+    expect(getItem).toHaveBeenCalledTimes(1)
+  })
+
+  it('restores a stored translated URL on popstate', async () => {
+    setup('/es/perfil')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue(null)
+    stored = [{ originalPath: '/users/1', translatedPath: '/es/usuarios/1' }]
+
+    await service.initForBrowser()
+    routerEvents.next(new NavigationStart(5, '/es/usuarios/1', 'popstate'))
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/users/1', {
+      skipLocationChange: true,
+    })
+  })
+
+  it('settles the language of the URL before translating the first navigation', async () => {
+    setup('/perfil')
+    vi.spyOn(helper, 'resolveDirectUrl').mockResolvedValue({
+      originalPath: 'profile',
+      language: 'es',
+    })
+    const ensure = vi.spyOn(helper, 'ensureCorrectLanguage').mockResolvedValue()
+    vi.spyOn(helper, 'translateTitle').mockResolvedValue()
+    vi.spyOn(helper, 'translateRoute').mockResolvedValue()
+
+    await service.initForBrowser()
+    routerEvents.next(new NavigationEnd(2, '/profile', '/profile'))
+    await flush()
+    routerEvents.next(new NavigationEnd(3, '/about', '/about'))
+    await flush()
+
+    expect(ensure).toHaveBeenNthCalledWith(1, 'es')
+    expect(ensure).toHaveBeenNthCalledWith(2, undefined)
+  })
+
+  it('translates title and route only once the language is settled', async () => {
+    setup('/perfil')
+    let settle!: () => void
+    vi.spyOn(helper, 'ensureCorrectLanguage').mockReturnValue(
+      new Promise<void>((resolve) => (settle = resolve)),
+    )
+    const title = vi.spyOn(helper, 'translateTitle').mockResolvedValue()
+    const route = vi.spyOn(helper, 'translateRoute').mockResolvedValue()
+
+    const pending = service.checkConfigValueAndMakeTranslations()
+    await flush()
+    expect(title).not.toHaveBeenCalled()
+    expect(route).not.toHaveBeenCalled()
+
+    settle()
+    await pending
+
+    expect(title).toHaveBeenCalled()
+    expect(route).toHaveBeenCalled()
+  })
+
+  it('still boots when the translated URL cannot be resolved', async () => {
+    setup('/es/perfil')
+    const failure = new Error('translations unavailable')
+    vi.spyOn(helper, 'resolveDirectUrl').mockRejectedValue(failure)
+    const init = vi.spyOn(service, 'init')
+
+    await service.initForBrowser()
+
+    expect(onError).toHaveBeenCalledWith(failure)
+    expect(init).toHaveBeenCalled()
+  })
+
+  it('does not resolve anything when route translation is off', async () => {
+    routerEvents = new Subject<unknown>()
+    TestBed.configureTestingModule({
+      providers: [
+        configFor({ enableRouteTranslate: false }),
+        createTranslateSetup(TRANSLATIONS, 'en').envProvider,
+        { provide: Router, useValue: createRouterMock([], '/', routerEvents) },
+        { provide: ActivatedRoute, useValue: createActivatedRouteMock() },
+        { provide: Location, useValue: createLocationMock('/es/perfil') },
+        NgxTranslateRoutesService,
+        provideHttpClient(withXhr(), withInterceptorsFromDi()),
+        provideHttpClientTesting(),
+      ],
+    })
+    const resolve = vi.spyOn(
+      TestBed.inject(NgxTranslateRoutesHelperService),
+      'resolveDirectUrl',
+    )
+
+    await TestBed.inject(NgxTranslateRoutesService).initForBrowser()
+
+    expect(resolve).not.toHaveBeenCalled()
   })
 })

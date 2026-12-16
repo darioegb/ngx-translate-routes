@@ -2603,4 +2603,180 @@ describe('NgxTranslateRoutesHelperService', () => {
       expect(result).toContain('en')
     }))
   })
+
+  describe('resolveDirectUrl', () => {
+    let service: NgxTranslateRoutesHelperService
+    let translate: TranslateService
+
+    beforeEach(() => {
+      const _ts = createTranslateSetup(TRANSLATIONS, 'en')
+      TestBed.configureTestingModule({
+        providers: [
+          provideNgxTranslateRoutes({
+            enableLanguageInPath: true,
+            availableLanguages: ['en', 'es'],
+          }),
+          _ts.envProvider,
+          {
+            provide: Router,
+            useValue: createRouterMock([
+              { path: 'profile' },
+              { path: 'about' },
+              { path: 'myaccount' },
+              { path: 'users/:id' },
+              { path: '**' },
+            ]),
+          },
+          { provide: ActivatedRoute, useValue: createActivatedRouteMock() },
+          { provide: Location, useValue: createLocationMock('/') },
+          provideHttpClient(withXhr(), withInterceptorsFromDi()),
+          provideHttpClientTesting(),
+        ],
+      })
+
+      service = TestBed.inject(NgxTranslateRoutesHelperService)
+      translate = TestBed.inject(TranslateService)
+    })
+
+    it('resolves a translated path without a language prefix', async () => {
+      expect(await service.resolveDirectUrl('/perfil')).toEqual({
+        originalPath: 'profile',
+        language: 'es',
+      })
+    })
+
+    it('resolves a translated path with its language prefix', async () => {
+      expect(await service.resolveDirectUrl('/es/perfil')).toEqual({
+        originalPath: 'profile',
+        language: 'es',
+      })
+    })
+
+    it('resolves a translated root with child segments', async () => {
+      const result = await service.resolveDirectUrl('/es/sobreNosotros')
+
+      expect(result).toEqual({ originalPath: 'about', language: 'es' })
+    })
+
+    it('resolves a translated path of the fallback language', async () => {
+      expect(await service.resolveDirectUrl('/en/myAccount')).toEqual({
+        originalPath: 'myaccount',
+        language: 'en',
+      })
+    })
+
+    it('maps an original route that carries a language prefix', async () => {
+      expect(await service.resolveDirectUrl('/en/profile')).toEqual({
+        originalPath: 'profile',
+        language: 'en',
+      })
+      expect(await service.resolveDirectUrl('/es/users/7')).toEqual({
+        originalPath: 'users/7',
+        language: 'es',
+      })
+    })
+
+    it('maps a bare language prefix to the root', async () => {
+      expect(await service.resolveDirectUrl('/es')).toEqual({
+        originalPath: '/',
+        language: 'es',
+      })
+    })
+
+    it('ignores the query string', async () => {
+      expect(await service.resolveDirectUrl('/es/perfil?a=1')).toEqual({
+        originalPath: 'profile',
+        language: 'es',
+      })
+    })
+
+    it('returns null for URLs that already are original routes', async () => {
+      expect(await service.resolveDirectUrl('/profile')).toBeNull()
+      expect(await service.resolveDirectUrl('/users/7')).toBeNull()
+      expect(await service.resolveDirectUrl('/')).toBeNull()
+    })
+
+    it('returns null for unknown URLs', async () => {
+      expect(await service.resolveDirectUrl('/nothing-here')).toBeNull()
+    })
+
+    it('returns null when the translated path belongs to another language than the prefix', async () => {
+      expect(await service.resolveDirectUrl('/en/perfil')).toBeNull()
+    })
+
+    it('loads the translations of languages that are not loaded yet', async () => {
+      vi.spyOn(translate, 'getTranslations').mockReturnValue(
+        undefined as unknown as ReturnType<TranslateService['getTranslations']>,
+      )
+      const reload = vi
+        .spyOn(translate, 'reloadLang')
+        .mockReturnValue(of(TRANSLATIONS.es))
+
+      await service.resolveDirectUrl('/perfil')
+
+      expect(reload).toHaveBeenCalledWith('es')
+    })
+  })
+
+  describe('ensureCorrectLanguage', () => {
+    let service: NgxTranslateRoutesHelperService
+    let translate: TranslateService
+
+    const setup = (path: string) => {
+      const _ts = createTranslateSetup(TRANSLATIONS, 'en')
+      TestBed.configureTestingModule({
+        providers: [
+          provideNgxTranslateRoutes({ availableLanguages: ['en', 'es'] }),
+          _ts.envProvider,
+          { provide: Router, useValue: createRouterMock() },
+          { provide: ActivatedRoute, useValue: createActivatedRouteMock() },
+          { provide: Location, useValue: createLocationMock(path) },
+          provideHttpClient(withXhr(), withInterceptorsFromDi()),
+          provideHttpClientTesting(),
+        ],
+      })
+      service = TestBed.inject(NgxTranslateRoutesHelperService)
+      translate = TestBed.inject(TranslateService)
+    }
+
+    it('switches to the language of the URL prefix', async () => {
+      setup('/es/perfil?a=1')
+
+      await service.ensureCorrectLanguage()
+
+      expect(translate.getCurrentLang()).toBe('es')
+    })
+
+    it('switches to the hinted language when the URL has no prefix', async () => {
+      setup('/perfil')
+
+      await service.ensureCorrectLanguage('es')
+
+      expect(translate.getCurrentLang()).toBe('es')
+    })
+
+    it('prefers the URL prefix over the hint', async () => {
+      setup('/es/perfil')
+
+      await service.ensureCorrectLanguage('en')
+
+      expect(translate.getCurrentLang()).toBe('es')
+    })
+
+    it('leaves the language alone when nothing says otherwise', async () => {
+      setup('/profile')
+
+      await service.ensureCorrectLanguage()
+
+      expect(translate.getCurrentLang()).toBe('en')
+    })
+
+    it('ignores a language the app does not offer', async () => {
+      setup('/fr/profil')
+
+      await service.ensureCorrectLanguage()
+
+      expect(translate.getCurrentLang()).toBe('en')
+    })
+  })
 })
