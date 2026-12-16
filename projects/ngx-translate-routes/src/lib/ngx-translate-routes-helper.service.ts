@@ -27,7 +27,6 @@ export class NgxTranslateRoutesHelperService {
     routePrefixDot: `${this.config.routePrefix}.`,
     titlePrefixDot: `${this.config.titlePrefix}.`,
   }
-  private readonly _langRegex = /^\/([a-z]{2})(-[A-Z]{2})?(\/|$)/
 
   private get routesWithoutWildcard() {
     return this.router.config.filter(
@@ -91,11 +90,31 @@ export class NgxTranslateRoutesHelperService {
     return this._translationCache.get(cacheKey)!
   }
 
+  /**
+   * Splits the language off the front of a URL. Only a first segment that is one of the
+   * app's languages counts (`/es/...`, `/pt-BR/...`), so a route such as `/me/profile`
+   * is left alone. `rest` has no query string and is `/` for a bare language.
+   */
+  private splitLanguage(url: string): {
+    language: string | null
+    rest: string
+  } {
+    const path = url.split('?')[0]
+    const first = path.split('/')[1] ?? ''
+    const language = first
+      ? this.getAvailableLanguages().find(
+          (lang) => lang.toLowerCase() === first.toLowerCase(),
+        )
+      : undefined
+
+    return language
+      ? { language, rest: path.slice(first.length + 1) || '/' }
+      : { language: null, rest: path }
+  }
+
   private parseUrlSegments(url: string): string[] {
-    return url
-      .split('?')[0]
-      .replace(/^\/[a-z]{2}\//, '/')
-      .split('/')
+    return this.splitLanguage(url)
+      .rest.split('/')
       .filter((s) => s.length > 0)
   }
 
@@ -133,13 +152,13 @@ export class NgxTranslateRoutesHelperService {
         ? this.document.location?.pathname || ''
         : this.location.path()
     ).split('?')[0]
-    const langMatch = currentUrl.match(this._langRegex)
+    const urlLanguage = this.splitLanguage(currentUrl).language
 
     let detectedLang: string | undefined
 
     /* istanbul ignore if */
-    if (langMatch) {
-      detectedLang = langMatch[1]
+    if (urlLanguage) {
+      detectedLang = urlLanguage
     } else if (hint) {
       detectedLang = hint
       /* istanbul ignore else - SSR-specific branch difficult to test in browser environment */
@@ -164,12 +183,15 @@ export class NgxTranslateRoutesHelperService {
   /* istanbul ignore next - Complex SSR language detection with nested loops - difficult to test all branches in browser environment */
   private async detectLanguageFromUrl(
     url: string,
+    onlyLanguage?: string,
   ): Promise<string | undefined> {
     const urlSegments = this.parseUrlSegments(url)
     if (!urlSegments.length) return undefined
 
     const routePrefix = this.config.routePrefix || 'routes'
-    const languages = this.getAvailableLanguages()
+    const languages = onlyLanguage
+      ? [onlyLanguage]
+      : this.getAvailableLanguages()
     const [firstSegment, secondSegment] = urlSegments
 
     await this.loadMissingTranslations(languages)
@@ -263,12 +285,8 @@ export class NgxTranslateRoutesHelperService {
   async resolveDirectUrl(
     pathname: string,
   ): Promise<{ originalPath: string; language: string | null } | null> {
-    const clean = pathname.split('?')[0]
-    const prefix = clean.match(this._langRegex)?.[1]
-    const hasPrefix = !!prefix && this.getAvailableLanguages().includes(prefix)
-    const rest = hasPrefix
-      ? clean.replace(/^\/[a-z]{2}(-[A-Z]{2})?/, '') || '/'
-      : clean
+    const { language: prefix, rest } = this.splitLanguage(pathname)
+    const hasPrefix = prefix !== null
     const firstSegment = rest.split('/')[1]
 
     if (!firstSegment) {
@@ -281,9 +299,8 @@ export class NgxTranslateRoutesHelperService {
         : null
     }
 
-    const detected = await this.detectLanguageFromTranslatedUrl(rest)
-    if (!detected || (hasPrefix && detected.language !== prefix)) return null
-    return detected
+    // The prefix says which language to look in: several can share a translation (inicio).
+    return this.detectLanguageFromTranslatedUrl(rest, prefix ?? undefined)
   }
 
   private isKnownRoute(firstSegment: string): boolean {
@@ -296,8 +313,9 @@ export class NgxTranslateRoutesHelperService {
   /* istanbul ignore next - Complex SSR translation detection - difficult to test all branches in browser environment */
   async detectLanguageFromTranslatedUrl(
     url: string,
+    onlyLanguage?: string,
   ): Promise<{ originalPath: string; language: string } | null> {
-    const lang = await this.detectLanguageFromUrl(url)
+    const lang = await this.detectLanguageFromUrl(url, onlyLanguage)
     if (!lang) return null
 
     const urlSegments = this.parseUrlSegments(url)
@@ -463,7 +481,7 @@ export class NgxTranslateRoutesHelperService {
     if (this.shouldAddLanguageToPath()) {
       /* istanbul ignore if */
       if (this.currentLang) {
-        routeUrl = this._langRegex.test(this.router.url)
+        routeUrl = this.splitLanguage(this.router.url).language
           ? routeUrl
           : `/${this.currentLang}${routeUrl}`
       }
@@ -542,17 +560,11 @@ export class NgxTranslateRoutesHelperService {
   }
 
   private getCleanUrl(): string {
-    let url = this.stateService.isServerSide()
+    const url = this.stateService.isServerSide()
       ? this.document.location?.pathname || ''
       : this.router.url
 
-    url = url.split('?')[0]
-    const langMatch = url.match(/^\/([a-z]{2})(?:\/|$)/)
-    /* istanbul ignore next */
-    if (langMatch && this.isLanguageCode(langMatch[1])) {
-      url = url.replace(/^\/[a-z]{2}/, '') || '/'
-    }
-    return url
+    return this.splitLanguage(url).rest
   }
 
   /* istanbul ignore next - Complex URL pattern matching with multiple branches - difficult to test exhaustively */
@@ -587,11 +599,6 @@ export class NgxTranslateRoutesHelperService {
     }
 
     return {}
-  }
-
-  private isLanguageCode(segment: string): boolean {
-    const languages = this.getAvailableLanguages()
-    return languages.includes(segment)
   }
 
   private async getTranslatedPath(subPath: string): Promise<string> {

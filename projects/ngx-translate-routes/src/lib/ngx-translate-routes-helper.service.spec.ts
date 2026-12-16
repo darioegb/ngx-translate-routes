@@ -2530,19 +2530,6 @@ describe('NgxTranslateRoutesHelperService', () => {
       expect(result).toBe(false)
     }))
 
-    it('should return true in isLanguageCode when segment is valid language', () => {
-      // Branch: segment está en la lista de idiomas disponibles
-      // translate.getLangs() contiene ['en', 'es'] después de usar setTranslation
-      const result = service['isLanguageCode']('en')
-      expect(result).toBe(true)
-    })
-
-    it('should return false in isLanguageCode when segment is not valid language', () => {
-      // Branch: segment NO está en la lista de idiomas disponibles
-      const result = service['isLanguageCode']('xx')
-      expect(result).toBe(false)
-    })
-
     it('should return empty params when routeTitle is undefined in extractParamsFromUrl', () => {
       // Branch: !routeTitle -> return {}
       const params = service['extractParamsFromUrl'](undefined)
@@ -2704,6 +2691,14 @@ describe('NgxTranslateRoutesHelperService', () => {
       expect(await service.resolveDirectUrl('/en/perfil')).toBeNull()
     })
 
+    it('does not mistake a two-letter route for a language', async () => {
+      const router = TestBed.inject(Router)
+      router.config.push({ path: 'me' })
+
+      expect(await service.resolveDirectUrl('/me/perfil')).toBeNull()
+      expect(await service.resolveDirectUrl('/me')).toBeNull()
+    })
+
     it('loads the translations of languages that are not loaded yet', async () => {
       vi.spyOn(translate, 'getTranslations').mockReturnValue(
         undefined as unknown as ReturnType<TranslateService['getTranslations']>,
@@ -2777,6 +2772,98 @@ describe('NgxTranslateRoutesHelperService', () => {
       await service.ensureCorrectLanguage()
 
       expect(translate.getCurrentLang()).toBe('en')
+    })
+  })
+
+  describe('splitLanguage', () => {
+    let service: NgxTranslateRoutesHelperService
+
+    beforeEach(() => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideNgxTranslateRoutes({
+            enableLanguageInPath: true,
+            availableLanguages: ['en', 'es', 'pt-BR'],
+          }),
+          createTranslateSetup(TRANSLATIONS, 'en').envProvider,
+          { provide: Router, useValue: createRouterMock() },
+          { provide: ActivatedRoute, useValue: createActivatedRouteMock() },
+          { provide: Location, useValue: createLocationMock('/') },
+          provideHttpClient(withXhr(), withInterceptorsFromDi()),
+          provideHttpClientTesting(),
+        ],
+      })
+      service = TestBed.inject(NgxTranslateRoutesHelperService)
+    })
+
+    it('splits a language off the front of the URL', () => {
+      expect(service['splitLanguage']('/es/perfil?a=1')).toEqual({
+        language: 'es',
+        rest: '/perfil',
+      })
+      expect(service['splitLanguage']('/es')).toEqual({
+        language: 'es',
+        rest: '/',
+      })
+    })
+
+    it('understands languages with a region', () => {
+      expect(service['splitLanguage']('/pt-BR/perfil')).toEqual({
+        language: 'pt-BR',
+        rest: '/perfil',
+      })
+    })
+
+    it('matches the language case-insensitively and returns the canonical one', () => {
+      expect(service['splitLanguage']('/pt-br/perfil').language).toBe('pt-BR')
+      expect(service['splitLanguage']('/ES/perfil').language).toBe('es')
+    })
+
+    it('leaves a first segment that is not an available language alone', () => {
+      expect(service['splitLanguage']('/me/profile')).toEqual({
+        language: null,
+        rest: '/me/profile',
+      })
+      expect(service['splitLanguage']('/pt/perfil').language).toBeNull()
+      expect(service['splitLanguage']('/')).toEqual({
+        language: null,
+        rest: '/',
+      })
+    })
+
+    it('does not treat a longer segment as a language', () => {
+      expect(service['splitLanguage']('/esperanza').language).toBeNull()
+    })
+
+    it('looks for the translated path in the language of the prefix', async () => {
+      // es and pt-BR share "perfil": the prefix decides, not the first language that matches.
+      TestBed.inject(TranslateService).setTranslation('pt-BR', {
+        routes: { profile: 'perfil' },
+      })
+
+      expect(await service.resolveDirectUrl('/pt-BR/perfil')).toEqual({
+        originalPath: 'profile',
+        language: 'pt-BR',
+      })
+      expect(await service.resolveDirectUrl('/pt-br/perfil')).toEqual({
+        originalPath: 'profile',
+        language: 'pt-BR',
+      })
+      expect(await service.resolveDirectUrl('/es/perfil')).toEqual({
+        originalPath: 'profile',
+        language: 'es',
+      })
+    })
+
+    it('uses the same split to parse the segments', () => {
+      expect(service['parseUrlSegments']('/es/usuarios/7?x=1')).toEqual([
+        'usuarios',
+        '7',
+      ])
+      expect(service['parseUrlSegments']('/me/usuarios')).toEqual([
+        'me',
+        'usuarios',
+      ])
     })
   })
 })
