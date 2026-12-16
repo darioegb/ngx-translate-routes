@@ -10,42 +10,31 @@ La librería mantiene un mapa de `pathOriginal → pathTraducido` para que la na
 
 ## localStorage (por defecto)
 
-```typescript
-provideNgxTranslateRoutes({
-  cacheMethod: 'localStorage',
-})
-```
-
-Los datos persisten entre pestañas y sesiones del navegador.
+No hay nada que configurar. Los datos persisten entre pestañas y sesiones del navegador.
 
 ## Cookies
 
 ```typescript
-provideNgxTranslateRoutes({
-  cacheMethod: 'cookies',
-  cookieExpirationDays: 7, // por defecto: 30
-})
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withCookieCache({ expirationDays: 7 }), // por defecto: 30
+)
 ```
 
 Útil cuando necesitas que el almacenamiento expire o cuando `localStorage` no está disponible (p.ej. restricciones de Safari ITP).
 
 ### Atributos de la cookie
 
-:::info
-`cookieSameSite` está disponible desde **v3.1.0**.
-:::
-
-Las cookies se escriben con `SameSite=Lax` por defecto. Cambialo con `cookieSameSite` si tu app necesita una política más estricta o más laxa:
+Las cookies se escriben con `SameSite=Lax` por defecto. Cámbialo con `sameSite` si tu app necesita una política más estricta o más laxa:
 
 ```typescript
-provideNgxTranslateRoutes({
-  cacheMethod: 'cookies',
-  cookieSameSite: 'Strict', // 'Lax' | 'Strict' | 'None'
-})
+withCookieCache({ sameSite: 'Strict' }) // 'Lax' | 'Strict' | 'None'
 ```
 
-El atributo `Secure` se agrega automáticamente cuando la página se sirve sobre HTTPS — no hay flag de configuración para esto, ya que nunca debería aplicarse a páginas `http:`.
+El atributo `Secure` se agrega automáticamente cuando la página se sirve sobre HTTPS — no hay una opción para esto, ya que nunca debería aplicarse a páginas `http:`.
+
+Los valores de la cookie se codifican como URL, así que un path con `;` o `%` se guarda y se lee sin alterarse.
 
 :::note SSR
-En el servidor, la librería usa `TransferState` de Angular independientemente de `cacheMethod`, para que el path traducido esté disponible inmediatamente tras la hidratación.
+En el servidor, la librería usa `TransferState` de Angular independientemente de la caché que elijas, para que el path traducido esté disponible inmediatamente tras la hidratación.
 :::

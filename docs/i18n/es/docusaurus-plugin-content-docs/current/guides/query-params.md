@@ -11,16 +11,17 @@ Traduce los **nombres** (claves) de los query parameters, no sus valores.
 ## Activar
 
 ```typescript
-provideNgxTranslateRoutes({
-  enableQueryParamsTranslate: true,
-})
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withQueryParamsTranslation(),
+)
 ```
 
 Solo se activa cuando el idioma actual es diferente al idioma por defecto.
 
 ## Estructura del Archivo de Traducción
 
-Usa la convención de `routeSuffixesWithQueryParams` (por defecto: `route: 'root'`, `params: 'params'`):
+Bajo cada ruta, el path va en la clave `root` y los nombres de los parámetros en la clave `params` (ambas configurables, mira [Sufijos Personalizados](#sufijos-personalizados)):
 
 ```json title="en.json"
 {
@@ -60,11 +61,8 @@ Usa la convención de `routeSuffixesWithQueryParams` (por defecto: `route: 'root
 ## Sufijos Personalizados
 
 ```typescript
-provideNgxTranslateRoutes({
-  enableQueryParamsTranslate: true,
-  routeSuffixesWithQueryParams: {
-    route: 'path', // por defecto: 'root'
-    params: 'query', // por defecto: 'params'
-  },
+withQueryParamsTranslation({
+  routeSuffix: 'path', // por defecto: 'root'
+  paramsSuffix: 'query', // por defecto: 'params'
 })
 ```

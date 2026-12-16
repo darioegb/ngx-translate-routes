@@ -1,52 +1,49 @@
 ---
 id: standalone
-title: Standalone App
-sidebar_position: 1
+title: Getting Started
+sidebar_position: 3
 ---
 
-# Setup: Standalone App
+# Getting Started
 
-For Angular apps using the standalone API (Angular 17+ recommended).
+Add the library to your application config. It is configured with one provider, `provideNgxTranslateRoutes()`, plus optional `withX()` features.
 
 ## Basic Setup
 
 ```typescript title="app.config.ts"
-import { ApplicationConfig, importProvidersFrom } from '@angular/core'
+import { ApplicationConfig } from '@angular/core'
 import { provideRouter } from '@angular/router'
-import { provideHttpClient, HttpClient, withFetch } from '@angular/common/http'
-import { TranslateModule, TranslateLoader } from '@ngx-translate/core'
-import { TranslateHttpLoader } from '@ngx-translate/http-loader'
+import { provideHttpClient, withFetch } from '@angular/common/http'
+import { provideTranslateService } from '@ngx-translate/core'
+import { provideTranslateHttpLoader } from '@ngx-translate/http-loader'
 // highlight-next-line
 import { provideNgxTranslateRoutes } from 'ngx-translate-routes'
 import { routes } from './app.routes'
-
-export const httpLoaderFactory = (http: HttpClient) =>
-  new TranslateHttpLoader(http)
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideHttpClient(withFetch()),
     provideRouter(routes),
-    importProvidersFrom(
-      TranslateModule.forRoot({
-        defaultLanguage: 'en',
-        useDefaultLang: true,
-        loader: {
-          provide: TranslateLoader,
-          useFactory: httpLoaderFactory,
-          deps: [HttpClient],
-        },
+    provideTranslateService({
+      fallbackLang: 'en',
+      loader: provideTranslateHttpLoader({
+        prefix: '/assets/i18n/',
+        suffix: '.json',
       }),
-    ),
+    }),
     // highlight-next-line
-    provideNgxTranslateRoutes(),
+    provideNgxTranslateRoutes({ availableLanguages: ['en', 'es'] }),
   ],
 }
 ```
 
+:::tip Always set `availableLanguages`
+ngx-translate only knows the languages it has loaded so far. The library needs the complete list to recognise a language in a URL, for example in a shared link such as `/es/sobreNosotros`.
+:::
+
 ## App Component
 
-Switch the language through `TranslateService`. The library reacts to `onLangChange` automatically.
+Switch the language through `TranslateService`. The library reacts to the change and updates the URL and the page title.
 
 ```typescript title="app.component.ts"
 import { Component, inject } from '@angular/core'
@@ -62,15 +59,24 @@ export class AppComponent {
 }
 ```
 
-## With Custom Configuration
+To react to a language change in your own code, subscribe to `languageChange$` of `NgxTranslateRoutesService`. See [Configuration](../configuration#reacting-to-a-language-change).
+
+## Adding Features
+
+Everything beyond the defaults is a feature, passed after the config:
 
 ```typescript
-provideNgxTranslateRoutes({
-  enableRouteTranslate: true, // default: true
-  enableTitleTranslate: true, // default: true
-  enableLanguageInPath: true, // prepend /en/ to URLs
-  includeDefaultLanguageInPath: true,
-})
+import {
+  provideNgxTranslateRoutes,
+  withLanguageInPath,
+  withCookieCache,
+} from 'ngx-translate-routes'
+
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withLanguageInPath({ includeDefault: true }), // /en/about, /es/sobreNosotros
+  withCookieCache({ expirationDays: 7 }),
+)
 ```
 
-See [Configuration](../configuration) for all available options.
+See [Configuration](../configuration) for every option and feature.

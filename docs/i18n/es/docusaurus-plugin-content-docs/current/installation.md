@@ -8,8 +8,10 @@ sidebar_position: 2
 
 ## Requisitos
 
-- Angular **16+** (las apps standalone requieren Angular 17+)
-- `@ngx-translate/core` **14+**
+- Angular **21+**
+- `@ngx-translate/core` **18+**
+
+Con una versión anterior de Angular o de ngx-translate, quédate en la [versión 3](/3.x/).
 
 ## Instalar
 
@@ -55,20 +57,32 @@ La librería usa por defecto dos claves principales: `routes` y `titles`.
 
 ## Configuración de Rutas
 
-Agrega la propiedad `data.title` a cada ruta que quieras traducir:
+Dale un `title` a cada ruta que quieras traducir. Es una clave bajo `titles` en tu archivo de traducción:
 
 ```typescript title="app.routes.ts"
 export const routes: Routes = [
   {
     path: 'about',
     component: AboutComponent,
-    data: { title: 'about' },
+    title: 'about', // → titles.about
   },
+  {
+    path: 'myAccount',
+    component: MyAccountComponent,
+    title: 'myaccount', // → titles.myaccount
+  },
+  // Mantener un título tal cual
   {
     path: 'dashboard',
     title: 'Dashboard',
     component: DashboardComponent,
-    data: { skipTranslation: true }, // sin traducción
+    data: { skipTranslation: true },
   },
 ]
 ```
+
+Mira [Títulos de página](guides/titles) para los títulos dinámicos y cómo funciona la búsqueda.
+
+:::warning `data.title` está deprecado
+La forma de v3, `data: { title: 'about' }`, sigue funcionando en v4, pero muestra un aviso en desarrollo y se eliminará en v5.
+:::

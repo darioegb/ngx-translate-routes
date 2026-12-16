@@ -35,7 +35,11 @@ const config: Config = {
           lastVersion: 'current',
           versions: {
             current: {
-              label: '3.x (latest)',
+              label: '4.x (latest)',
+              badge: true,
+            },
+            '3.x': {
+              label: '3.x',
               badge: true,
             },
             '2.4': {
@@ -107,6 +111,7 @@ const config: Config = {
           items: [
             { label: 'Language in Path', to: '/guides/language-in-path' },
             { label: 'SSR Setup', to: '/guides/ssr' },
+            { label: 'Page Titles', to: '/guides/titles' },
             { label: 'Query Params', to: '/guides/query-params' },
           ],
         },
@@ -124,10 +129,6 @@ const config: Config = {
             {
               label: 'Stackblitz SSR',
               href: 'https://stackblitz.com/edit/ngx-translate-routes-example-standalone',
-            },
-            {
-              label: 'Stackblitz Modules',
-              href: 'https://stackblitz.com/edit/ngx-translate-routes-example',
             },
           ],
         },

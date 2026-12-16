@@ -4,65 +4,58 @@ title: Configuración SSR
 sidebar_position: 2
 ---
 
-# Renderizado en el Servidor (SSR)
+# Server-Side Rendering (SSR)
 
-NgxTranslateRoutes es compatible con `@angular/ssr` mediante el entry point dedicado `ngx-translate-routes/ssr`.
+NgxTranslateRoutes es compatible con `@angular/ssr`. Agrega al provider la función `withSsr()` del entry point `ngx-translate-routes/ssr`, para que el servidor también traduzca las rutas.
 
-:::info Cambio en v3
-El entry point secundario `ngx-translate-routes/ssr` está disponible desde **v3.0.0**. `enableSsrRouteTranslation` y `availableLanguages` se han movido fuera de `provideNgxTranslateRoutes()` — usa `provideNgxTranslateRoutesSsr()` en tu **shared** `app.config.ts`. Consulta la [guía de migración](../migration/v2-to-v3).
-:::
+## app.config.ts (compartido)
 
-## app.config.ts (shared)
-
-`provideNgxTranslateRoutesSsr()` maneja browser y servidor internamente vía `PLATFORM_ID` — va en el config compartido, no en `app.config.server.ts`:
+`withSsr()` funciona tanto en el navegador como en el servidor, así que colócala en la configuración compartida, no en `app.config.server.ts`:
 
 ```typescript title="app.config.ts"
 import { ApplicationConfig } from '@angular/core'
 import { provideRouter } from '@angular/router'
-import { provideHttpClient, HttpClient, withFetch } from '@angular/common/http'
+import { provideHttpClient, withFetch } from '@angular/common/http'
 import { provideClientHydration } from '@angular/platform-browser'
-import { TranslateModule, TranslateLoader } from '@ngx-translate/core'
-import { TranslateHttpLoader } from '@ngx-translate/http-loader'
-import { importProvidersFrom } from '@angular/core'
+import { provideTranslateService } from '@ngx-translate/core'
+import { provideTranslateHttpLoader } from '@ngx-translate/http-loader'
+import {
+  provideNgxTranslateRoutes,
+  withLanguageInPath,
+} from 'ngx-translate-routes'
 // highlight-next-line
-import { provideNgxTranslateRoutesSsr } from 'ngx-translate-routes/ssr'
+import { withSsr } from 'ngx-translate-routes/ssr'
 import { routes } from './app.routes'
-
-export const httpLoaderFactory = (http: HttpClient) =>
-  new TranslateHttpLoader(http)
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideHttpClient(withFetch()),
     provideRouter(routes),
     provideClientHydration(),
-    importProvidersFrom(
-      TranslateModule.forRoot({
-        defaultLanguage: 'en',
-        loader: {
-          provide: TranslateLoader,
-          useFactory: httpLoaderFactory,
-          deps: [HttpClient],
-        },
+    provideTranslateService({
+      fallbackLang: 'en',
+      loader: provideTranslateHttpLoader({
+        prefix: '/assets/i18n/',
+        suffix: '.json',
       }),
-    ),
-    // highlight-start
-    provideNgxTranslateRoutesSsr({
-      enableLanguageInPath: true,
-      availableLanguages: ['en', 'es'],
     }),
-    // highlight-end
+    provideNgxTranslateRoutes(
+      { availableLanguages: ['en', 'es'] },
+      withLanguageInPath(),
+      // highlight-next-line
+      withSsr(),
+    ),
   ],
 }
 ```
 
 ## app.config.server.ts
 
-No se necesitan cambios aquí — `provideNgxTranslateRoutesSsr` en el config compartido ya gestiona el contexto servidor:
+No necesita cambios. La configuración compartida ya cubre el servidor:
 
 ```typescript title="app.config.server.ts"
 import { mergeApplicationConfig, ApplicationConfig } from '@angular/core'
-import { provideServerRendering } from '@angular/platform-server'
+import { provideServerRendering } from '@angular/ssr'
 import { appConfig } from './app.config'
 
 const serverConfig: ApplicationConfig = {
@@ -72,73 +65,21 @@ const serverConfig: ApplicationConfig = {
 export const config = mergeApplicationConfig(appConfig, serverConfig)
 ```
 
-## Cómo Funciona la Detección de Rutas SSR
+## Cómo Funciona la Detección de Rutas en SSR
 
 En el servidor, Angular recibe una URL ya traducida (p.ej. `/es/sobreNosotros`). La librería:
 
-1. Recorre `availableLanguages` buscando una coincidencia en la clave `routes`
+1. Recorre `availableLanguages` buscando una coincidencia de traducción en la clave `routes`
 2. Encuentra el path original de Angular (`about`)
 3. Registra una ruta de redirección: `/es/sobreNosotros` → `about`
 4. Angular renderiza el componente correcto
 
-## Opciones de `provideNgxTranslateRoutesSsr`
+El título de la página lo pone el mismo `TitleStrategy` que en el navegador, así que el servidor lo renderiza ya traducido. Mira [Títulos de página](titles).
 
-`provideNgxTranslateRoutesSsr` acepta todas las opciones de `provideNgxTranslateRoutes` más `availableLanguages`. `enableSsrRouteTranslation` siempre es `true` al usar este provider.
+## Apps solo cliente
 
-| Opción               | Tipo       | Por defecto | Descripción                                                      |
-| -------------------- | ---------- | ----------- | ---------------------------------------------------------------- |
-| `availableLanguages` | `string[]` | `['en']`    | Idiomas disponibles (usado para detección de URL en el servidor) |
-
-Todas las demás [opciones de configuración](../configuration) también se aceptan.
+Sin SSR, deja fuera `withSsr()`. El mismo `provideNgxTranslateRoutes(...)` funciona sin servidor y sin hidratación.
 
 ## Hidratación
 
-`provideClientHydration()` debe incluirse en la configuración del browser para que el `TransferState` de Angular funcione correctamente durante el handoff SSR→browser.
-
-## app.config.ts
-
-```typescript
-import { provideClientHydration } from '@angular/platform-browser'
-import { provideNgxTranslateRoutes } from 'ngx-translate-routes'
-
-export const appConfig: ApplicationConfig = {
-  providers: [
-    provideHttpClient(withFetch()),
-    provideRouter(routes),
-    provideClientHydration(),
-    importProvidersFrom(TranslateModule.forRoot({/* ... */})),
-    // highlight-start
-    provideNgxTranslateRoutes({
-      enableLanguageInPath: true,
-      includeDefaultLanguageInPath: true,
-      enableSsrRouteTranslation: true,
-      availableLanguages: ['en', 'es'],
-    }),
-    // highlight-end
-  ],
-}
-```
-
-## Opciones Requeridas para SSR
-
-| Opción                      | Valor               | Por qué                                                          |
-| --------------------------- | ------------------- | ---------------------------------------------------------------- |
-| `enableSsrRouteTranslation` | `true`              | Activa el registro de rutas en el servidor                       |
-| `availableLanguages`        | `['en', 'es', ...]` | Permite detectar el idioma desde la URL traducida en el servidor |
-
-## Cómo Funciona la Detección de Rutas SSR
-
-En el servidor, Angular recibe una URL ya traducida (p.ej. `/es/sobreNosotros`). La librería:
-
-1. Recorre `availableLanguages` buscando una coincidencia en la clave `routes`
-2. Encuentra el path original de Angular (`about`)
-3. Registra una ruta de redirección: `/es/sobreNosotros` → `about`
-4. Angular renderiza el componente correcto
-
-## app.config.server.ts
-
-No se requieren cambios — `provideNgxTranslateRoutes` gestiona automáticamente los contextos browser y servidor mediante `PLATFORM_ID`.
-
-## Hidratación
-
-`provideClientHydration()` debe incluirse para que el `TransferState` usado en el handoff SSR→browser funcione correctamente.
+`provideClientHydration()` debe estar incluido en la configuración del navegador para que `TransferState` de Angular funcione correctamente en el traspaso SSR→navegador.

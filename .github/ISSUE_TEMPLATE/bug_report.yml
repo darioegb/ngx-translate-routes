@@ -22,8 +22,8 @@ body:
       label: How is the library configured?
       options:
         - 'provideNgxTranslateRoutes() (client-side only)'
-        - 'provideNgxTranslateRoutesSsr() (SSR)'
-        - 'NgxTranslateRoutesModule.forRoot() (v3 and earlier)'
+        - 'provideNgxTranslateRoutes() with withSsr() (SSR)'
+        - 'v3 or earlier (NgxTranslateRoutesModule or provideNgxTranslateRoutesSsr)'
     validations:
       required: true
   - type: textarea
