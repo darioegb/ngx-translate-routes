@@ -278,9 +278,13 @@ export class NgxTranslateRoutesService {
         if (event instanceof NavigationStart) {
           this.handleNavigationStart(event, lastRoute || false)
         } else {
-          this.checkConfigValueAndMakeTranslations().finally(() => {
-            this._initialTranslationDone = true
-          })
+          this.checkConfigValueAndMakeTranslations()
+            .finally(() => {
+              this._initialTranslationDone = true
+            })
+            .catch((error) => {
+              console.error('Error translating the routes:', error)
+            })
         }
       })
   }

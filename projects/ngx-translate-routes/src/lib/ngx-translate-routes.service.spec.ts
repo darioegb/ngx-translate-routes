@@ -405,6 +405,24 @@ describe('NgxTranslateRoutesService', () => {
       expect(spy).not.toHaveBeenCalled()
     })
 
+    it('should log a failed initial translation and still handle later language changes', async () => {
+      const helper = TestBed.inject(NgxTranslateRoutesHelperService)
+      const failure = new Error('translation failed')
+      vi.spyOn(helper, 'translateRoute').mockRejectedValueOnce(failure)
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      await finishInitialNavigation()
+      const spy = vi.spyOn(service, 'checkConfigValueAndMakeTranslations')
+
+      await changeLang('es')
+
+      expect(error).toHaveBeenCalledWith(
+        'Error translating the routes:',
+        failure,
+      )
+      expect(spy).toHaveBeenCalledTimes(1)
+      error.mockRestore()
+    })
+
     it('should handle the first language change after the initial navigation', async () => {
       await finishInitialNavigation()
       const spy = vi.spyOn(service, 'checkConfigValueAndMakeTranslations')
