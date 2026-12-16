@@ -319,7 +319,7 @@ export class NgxTranslateRoutesService {
   }
 
   private directUrlTarget(url: string): string | null {
-    return this._directUrl && url.split('?')[0] === this._directUrl.path
+    return url.split('?')[0] === this._directUrl?.path
       ? this._directUrl.target
       : null
   }
