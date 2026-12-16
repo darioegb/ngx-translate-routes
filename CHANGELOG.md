@@ -1,3 +1,51 @@
+## 4.0.0 (2026-12-16)
+
+* feat!: configure through withX() features and translate titles with TitleStrategy ([da48425](https://github.com/darioegb/ngx-translate-routes/commit/da48425))
+* feat!: remove NgxTranslateRoutesModule and raise Angular peer floor to 21 ([6bbb40d](https://github.com/darioegb/ngx-translate-routes/commit/6bbb40d))
+* feat!: support @ngx-translate/core 18 ([8f59afe](https://github.com/darioegb/ngx-translate-routes/commit/8f59afe))
+* Merge pull request #94 from darioegb/feat/v4 ([10601b4](https://github.com/darioegb/ngx-translate-routes/commit/10601b4)), closes [#94](https://github.com/darioegb/ngx-translate-routes/issues/94)
+* refactor: use optional chaining for the direct URL target ([4fe8e5a](https://github.com/darioegb/ngx-translate-routes/commit/4fe8e5a))
+* fix: encode cookie values and tolerate unreadable stored state ([b9922c8](https://github.com/darioegb/ngx-translate-routes/commit/b9922c8))
+* fix: handle a failed initial route translation ([1d837f2](https://github.com/darioegb/ngx-translate-routes/commit/1d837f2))
+* fix: handle the first language change after bootstrap ([9a350ea](https://github.com/darioegb/ngx-translate-routes/commit/9a350ea))
+* fix: only treat available languages as a URL language prefix ([bd5713c](https://github.com/darioegb/ngx-translate-routes/commit/bd5713c))
+* fix: resolve translated URLs opened directly ([44f9b76](https://github.com/darioegb/ngx-translate-routes/commit/44f9b76))
+* fix(docs): load the live demo from the site root in translated builds ([7828dc3](https://github.com/darioegb/ngx-translate-routes/commit/7828dc3))
+* feat: prefer the route title over the deprecated data.title ([70269d1](https://github.com/darioegb/ngx-translate-routes/commit/70269d1))
+* feat(docs): open the showcase in StackBlitz ([85499a5](https://github.com/darioegb/ngx-translate-routes/commit/85499a5))
+* docs: document v4 and add the v3 to v4 migration guide ([43f6e0c](https://github.com/darioegb/ngx-translate-routes/commit/43f6e0c))
+* chore(showcase): merge both demo apps into one with SSR and client modes ([a414d30](https://github.com/darioegb/ngx-translate-routes/commit/a414d30))
+* ci: pin sonarcloud action to commit SHA ([26664b0](https://github.com/darioegb/ngx-translate-routes/commit/26664b0))
+* ci: rename test_karma job and artifact to test_unit ([253ce33](https://github.com/darioegb/ngx-translate-routes/commit/253ce33))
+
+### BREAKING CHANGE
+
+* NgxTranslateRoutesModule.forRoot() is removed, use
+provideNgxTranslateRoutes() (or provideNgxTranslateRoutesSsr() from
+ngx-translate-routes/ssr). Peer dependencies now require Angular >=21.0.0,
+including @angular/router and @angular/platform-browser.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* the `@ngx-translate/core` peer dependency is now >=18.0.0.
+Apps must configure ngx-translate with `provideTranslateService()`.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* the config now only takes availableLanguages, routePrefix and
+onError. Other options moved: enableLanguageInPath/includeDefaultLanguageInPath ->
+withLanguageInPath({ includeDefault }); cacheMethod/cookieExpirationDays/
+cookieSameSite -> withCookieCache(); enableQueryParamsTranslate/
+routeSuffixesWithQueryParams -> withQueryParamsTranslation();
+routesUsingStrategy/routeTranslationStrategy -> withRouteTranslationStrategy();
+titlePrefix -> withTitleTranslation({ keyPrefix }); enableTitleTranslate: false ->
+withoutTitleTranslation(); enableSsrRouteTranslation ->
+withSsr() from ngx-translate-routes/ssr. enableRouteTranslate and
+onLanguageChange are removed (use NgxTranslateRoutesService.languageChange$).
+provideNgxTranslateRoutesSsr, DEFAULT_CONFIG, NGX_TRANSLATE_ROUTES_CONFIG,
+NgxTranslateRoutesStateService and the RoutePath/PreloadedRoute types are no
+longer exported. Passing a removed option throws an error naming its replacement.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+
 ## <small>3.1.2 (2026-10-27)</small>
 
 * fix(ci): drop stale Karma container and Chrome install from test job ([1172049](https://github.com/darioegb/ngx-translate-routes/commit/1172049))
