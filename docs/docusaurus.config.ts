@@ -126,10 +126,6 @@ const config: Config = {
               label: 'GitHub',
               href: 'https://github.com/darioegb/ngx-translate-routes',
             },
-            {
-              label: 'Stackblitz SSR',
-              href: 'https://stackblitz.com/edit/ngx-translate-routes-example-standalone',
-            },
           ],
         },
       ],

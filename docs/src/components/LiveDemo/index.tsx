@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext'
 import Translate from '@docusaurus/Translate'
 import { useColorMode } from '@docusaurus/theme-common'
+import type StackBlitzSdk from '@stackblitz/sdk'
 import styles from './styles.module.css'
 
 const REPO_URL =
@@ -11,6 +12,13 @@ const REPO_URL =
 const THEME_MESSAGE_TYPE = 'ngx-translate-routes-theme'
 /** Must match HEIGHT_MESSAGE_TYPE in the showcase's embed-height.ts. */
 const HEIGHT_MESSAGE_TYPE = 'ngx-translate-routes-height'
+
+type StackBlitzFiles = Record<string, string>
+
+interface StackBlitzTools {
+  sdk: typeof StackBlitzSdk
+  files: StackBlitzFiles
+}
 
 interface LiveDemoProps {
   /** Path of the demo app, relative to the site base URL. */
@@ -34,6 +42,35 @@ export default function LiveDemo({
   const { colorMode } = useColorMode()
   const frame = useRef<HTMLIFrameElement>(null)
   const [frameHeight, setFrameHeight] = useState(height)
+
+  // The StackBlitz project is generated from the showcase on every docs build (see
+  // scripts/generate-stackblitz.mjs). It is loaded ahead of the click so the window opens
+  // synchronously: a popup opened after an await is blocked by most browsers.
+  const [stackBlitz, setStackBlitz] = useState<StackBlitzTools | null>(null)
+  useEffect(() => {
+    let active = true
+    Promise.all([import('@stackblitz/sdk'), import('./project.generated.json')])
+      .then(([{ default: sdk }, { files }]) => {
+        if (active) setStackBlitz({ sdk, files })
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const openStackBlitz = () => {
+    stackBlitz?.sdk.openProject(
+      {
+        title: 'ngx-translate-routes example',
+        description:
+          'An Angular app translating its routes and page titles with ngx-translate-routes',
+        template: 'node',
+        files: stackBlitz.files,
+      },
+      { openFile: 'src/app/translate-routes.config.ts', newWindow: true },
+    )
+  }
 
   // Keep the embedded showcase in sync with the docs color mode, without reloading it.
   const syncTheme = useCallback(() => {
@@ -79,6 +116,14 @@ export default function LiveDemo({
         <a href={REPO_URL} target="_blank" rel="noreferrer">
           <Translate id="liveDemo.source">View source on GitHub</Translate>
         </a>
+        <button
+          type="button"
+          className={styles.linkButton}
+          disabled={!stackBlitz}
+          onClick={openStackBlitz}
+        >
+          <Translate id="liveDemo.stackblitz">Edit in StackBlitz</Translate>
+        </button>
       </div>
     </div>
   )

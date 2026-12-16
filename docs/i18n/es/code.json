@@ -305,5 +305,17 @@
   "theme.tags.tagsPageTitle": {
     "message": "Etiquetas",
     "description": "The title of the tag list page"
+  },
+  "liveDemo.fullscreen": {
+    "message": "Abrir en una pestaña nueva",
+    "description": "The label of the link that opens the live demo on its own"
+  },
+  "liveDemo.source": {
+    "message": "Ver el código en GitHub",
+    "description": "The label of the link to the showcase source"
+  },
+  "liveDemo.stackblitz": {
+    "message": "Editar en StackBlitz",
+    "description": "The label of the button that opens the example in StackBlitz"
   }
 }

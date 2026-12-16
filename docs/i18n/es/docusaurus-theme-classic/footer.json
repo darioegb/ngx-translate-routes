@@ -47,10 +47,6 @@
     "message": "GitHub",
     "description": "The label of footer link with label=GitHub linking to https://github.com/darioegb/ngx-translate-routes"
   },
-  "link.item.label.Stackblitz SSR": {
-    "message": "Stackblitz SSR",
-    "description": "The label of footer link with label=Stackblitz SSR linking to https://stackblitz.com/edit/ngx-translate-routes-example-standalone"
-  },
   "copyright": {
     "message": "Copyright © 2026 Dario Gonzalez. Publicado bajo la Licencia MIT.",
     "description": "The footer copyright"
