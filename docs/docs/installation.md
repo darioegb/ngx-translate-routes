@@ -11,7 +11,7 @@ sidebar_position: 2
 - Angular **21+**
 - `@ngx-translate/core` **18+**
 
-On an older Angular or ngx-translate, stay on [version 3](/3.x/).
+On an older Angular or ngx-translate, stay on [version 3](/3.x/installation).
 
 ## Install
 

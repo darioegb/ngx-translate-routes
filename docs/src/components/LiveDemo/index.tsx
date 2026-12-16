@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import useBaseUrl from '@docusaurus/useBaseUrl'
+import useDocusaurusContext from '@docusaurus/useDocusaurusContext'
 import Translate from '@docusaurus/Translate'
 import { useColorMode } from '@docusaurus/theme-common'
 import styles from './styles.module.css'
@@ -22,7 +22,15 @@ export default function LiveDemo({
   path = 'demo/',
   height = 900,
 }: Readonly<LiveDemoProps>): ReactNode {
-  const src = useBaseUrl(path)
+  // The demo is built once, under the site root. In a translated build `baseUrl` ends with the
+  // locale (`/es/`), and the demo would then boot on a URL outside its own base href and open on
+  // its not-found page, so the locale is taken off.
+  const { siteConfig, i18n } = useDocusaurusContext()
+  const root =
+    i18n.currentLocale === i18n.defaultLocale
+      ? siteConfig.baseUrl
+      : siteConfig.baseUrl.replace(`${i18n.currentLocale}/`, '')
+  const src = `${root}${path}`
   const { colorMode } = useColorMode()
   const frame = useRef<HTMLIFrameElement>(null)
   const [frameHeight, setFrameHeight] = useState(height)
