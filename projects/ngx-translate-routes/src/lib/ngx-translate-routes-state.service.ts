@@ -10,6 +10,8 @@ import { isPlatformBrowser, isPlatformServer } from '@angular/common'
 import { RoutePath } from './ngx-translate-routes.interfaces'
 import {
   lastRouteKey,
+  maxCookieValueLength,
+  maxStoredRoutes,
   millisecondsInADay,
 } from './ngx-translate-routes.constants'
 import { NGX_TRANSLATE_ROUTES_CONFIG } from './ngx-translate-routes.token'
@@ -50,10 +52,26 @@ export class NgxTranslateRoutesStateService {
       // Secure requires HTTPS, so only add it when the page is actually served over it.
       const secure =
         this.document.location?.protocol === 'https:' ? '; Secure' : ''
-      this.document.cookie = `${key}=${encodeURIComponent(JSON.stringify(value))}; expires=${expiry.toUTCString()}; path=/; SameSite=${sameSite}${secure}`
+      this.document.cookie = `${key}=${this.toCookieValue(value)}; expires=${expiry.toUTCString()}; path=/; SameSite=${sameSite}${secure}`
     } else {
-      localStorage.setItem(key, JSON.stringify(value))
+      const stored = Array.isArray(value)
+        ? value.slice(-maxStoredRoutes)
+        : value
+      localStorage.setItem(key, JSON.stringify(stored))
     }
+  }
+
+  /** Browsers discard a cookie that is too big, so the oldest entries of a list go first. */
+  private toCookieValue(value: unknown): string {
+    const encode = (content: unknown) =>
+      encodeURIComponent(JSON.stringify(content))
+    if (!Array.isArray(value)) return encode(value)
+
+    let entries = value.slice(-maxStoredRoutes)
+    while (entries.length && encode(entries).length > maxCookieValueLength) {
+      entries = entries.slice(1)
+    }
+    return encode(entries)
   }
 
   getItem<T>(key: string): T | null {

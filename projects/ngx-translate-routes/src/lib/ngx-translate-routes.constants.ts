@@ -2,6 +2,10 @@ import { NgxTranslateRoutesResolvedConfig } from './ngx-translate-routes.interfa
 
 export const lastRouteKey = 'lastLocationPath'
 export const millisecondsInADay = 24 * 60 * 60 * 1000
+/** Translated URLs remembered for back/forward and reload. */
+export const maxStoredRoutes = 200
+/** Browsers allow about 4096 bytes per cookie, name and attributes included. */
+export const maxCookieValueLength = 3800
 
 export const DEFAULT_CONFIG: NgxTranslateRoutesResolvedConfig = {
   availableLanguages: ['en'],
