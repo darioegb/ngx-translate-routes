@@ -1,0 +1,241 @@
+import { Location } from '@angular/common'
+import { Component, provideZonelessChangeDetection } from '@angular/core'
+import { TestBed } from '@angular/core/testing'
+import { Router, Routes, provideRouter } from '@angular/router'
+import { TranslateService } from '@ngx-translate/core'
+import { firstValueFrom } from 'rxjs'
+import { provideTestTranslations } from '../test/test-helpers'
+import { lastRouteKey, maxStoredRoutes } from './ngx-translate-routes.constants'
+import { withCookieCache } from './ngx-translate-routes.features'
+import { NgxTranslateRoutesHelperService } from './ngx-translate-routes-helper.service'
+import { NgxTranslateRoutesFeature } from './ngx-translate-routes.interfaces'
+import { provideNgxTranslateRoutes } from './ngx-translate-routes.providers'
+import { NgxTranslateRoutesService } from './ngx-translate-routes.service'
+import { NgxTranslateRoutesStateService } from './ngx-translate-routes-state.service'
+
+@Component({ template: '' })
+class PageComponent {}
+
+const TRANSLATIONS = {
+  en: { routes: { about: 'about-us', shop: { root: 'shop', cart: 'basket' } } },
+  fr: { routes: { shop: { root: 'shop', cart: 'panier' } } },
+  es: {
+    routes: {
+      about: 'sobre',
+      users: 'usuarios',
+      edit: 'editar',
+      store: { root: 'tienda', cart: 'carrito' },
+    },
+  },
+}
+
+// Real router and location: these bugs live in what the library hands to them.
+describe('navigation with the real router', () => {
+  let router: Router
+  let location: Location
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+  const setup = async (
+    lang = 'es',
+    ...features: NgxTranslateRoutesFeature[]
+  ) => {
+    const routes: Routes = [
+      '',
+      'about',
+      'users',
+      'users/:id',
+      'users/:id/edit',
+      'store/:id',
+    ].map((path) => ({ path, component: PageComponent }))
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter(routes),
+        provideTestTranslations(TRANSLATIONS, 'en'),
+        provideNgxTranslateRoutes(
+          { availableLanguages: ['en', 'fr', 'es'] },
+          ...features,
+        ),
+      ],
+    })
+    router = TestBed.inject(Router)
+    location = TestBed.inject(Location)
+    // What bootstrapping does: it also makes the router listen to back/forward.
+    router.initialNavigation()
+    await firstValueFrom(TestBed.inject(TranslateService).use(lang))
+    await settle()
+  }
+  const go = async (url: string, state?: Record<string, unknown>) => {
+    await router.navigateByUrl(url, { state })
+    await settle()
+  }
+
+  const clearStorage = () => {
+    localStorage.clear()
+    document.cookie = `${lastRouteKey}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/`
+  }
+  beforeEach(clearStorage)
+  afterEach(clearStorage)
+
+  describe('translated URLs with params', () => {
+    const cases = [
+      ['/usuarios/42', 'users/42', 'es'],
+      ['/usuarios/42/editar', 'users/42/edit', 'es'],
+      ['/usuarios/42?tab=1#top', 'users/42', 'es'],
+      ['/tienda/42', 'store/42', 'es'],
+      ['/tienda/carrito', 'store/cart', 'es'],
+      ['/tienda/carrito/7/editar', 'store/cart/7/edit', 'es'],
+      ['/es/usuarios/42', 'users/42', 'es'],
+      // Both `en` and `fr` have a `shop`, the second segment tells them apart.
+      ['/shop/panier', 'shop/cart', 'fr'],
+      ['/shop/42', 'shop/42', 'en'],
+    ]
+    for (const [url, originalPath, language] of cases) {
+      it(`resolves ${url}`, async () => {
+        await setup()
+        const helper = TestBed.inject(NgxTranslateRoutesHelperService)
+
+        expect(await helper.resolveDirectUrl(url)).toEqual({
+          originalPath,
+          language,
+        })
+      })
+    }
+
+    it('registers the param route the server has to render', async () => {
+      await setup()
+      const service = TestBed.inject(NgxTranslateRoutesService)
+      const register = (translated: string, original: string) =>
+        service['registerRoute'](translated, original)
+
+      await register('/usuarios/42', 'users/42')
+      expect(router.config[0].path).toBe('usuarios/:id')
+
+      await register('/es/usuarios/42/editar', 'users/42/edit')
+      expect(router.config[0].path).toBe('es/usuarios/:id/editar')
+
+      await router.navigateByUrl('/usuarios/42')
+      expect(router.routerState.snapshot.root.firstChild?.params).toEqual({
+        id: '42',
+      })
+    })
+  })
+
+  describe('fragment', () => {
+    it('is kept when the URL is translated', async () => {
+      await setup()
+      await go('/about?a=1#team')
+
+      expect(location.path(true)).toBe('/sobre?a=1#team')
+    })
+
+    it('is kept when the language changes', async () => {
+      await setup()
+      await go('/about#team')
+      await firstValueFrom(TestBed.inject(TranslateService).use('en'))
+      await settle()
+
+      expect(location.path(true)).toBe('/about-us#team')
+    })
+
+    it('is kept when going back', async () => {
+      await setup()
+      await go('/about#team')
+      await go('/users')
+      location.back()
+      await settle()
+
+      expect(router.url).toBe('/about#team')
+      expect(location.path(true)).toBe('/sobre#team')
+    })
+  })
+
+  describe('history state', () => {
+    it('survives the translation of the URL', async () => {
+      await setup()
+      await go('/users/42', { from: 'list' })
+
+      expect(location.path()).toBe('/usuarios/42')
+      expect(location.getState()).toEqual(
+        expect.objectContaining({
+          from: 'list',
+          navigationId: expect.any(Number),
+        }),
+      )
+    })
+
+    it('survives a language change', async () => {
+      await setup()
+      await go('/about', { from: 'list' })
+      await firstValueFrom(TestBed.inject(TranslateService).use('en'))
+      await settle()
+
+      expect(location.path()).toBe('/about-us')
+      expect(location.getState()).toEqual(
+        expect.objectContaining({ from: 'list' }),
+      )
+    })
+
+    it('is handed to the route when going back', async () => {
+      await setup()
+      await go('/users/42', { from: 'list' })
+      await go('/about')
+      const navigate = vi.spyOn(router, 'navigateByUrl')
+      location.back()
+      await settle()
+
+      expect(router.url).toBe('/users/42')
+      expect(navigate).toHaveBeenCalledWith('/users/42', {
+        skipLocationChange: true,
+        state: { from: 'list' },
+      })
+      expect(location.getState()).toEqual(
+        expect.objectContaining({ from: 'list' }),
+      )
+    })
+  })
+
+  describe('stored history', () => {
+    const entries = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        originalPath: `/users/${i}`,
+        translatedPath: `/usuarios/${i}`,
+      }))
+    const store = (value: unknown) => {
+      const state = TestBed.inject(NgxTranslateRoutesStateService)
+      state.setItem(lastRouteKey, value)
+      return state.getItem<{ originalPath: string }[]>(lastRouteKey) ?? []
+    }
+
+    it('keeps only the latest entries in localStorage', async () => {
+      await setup()
+      const stored = store(entries(maxStoredRoutes + 50))
+
+      expect(stored).toHaveLength(maxStoredRoutes)
+      expect(stored.at(-1)?.originalPath).toBe(`/users/${maxStoredRoutes + 49}`)
+    })
+
+    it('keeps the cookie within the size browsers accept', async () => {
+      await setup('es', withCookieCache())
+      const stored = store(entries(500))
+
+      expect(document.cookie.length).toBeLessThan(4096)
+      expect(stored.length).toBeGreaterThan(10)
+      expect(stored.at(-1)?.originalPath).toBe('/users/499')
+    })
+
+    it('moves a page visited again to the end, without duplicating it', async () => {
+      await setup()
+      await go('/about')
+      await go('/users')
+      await go('/about')
+
+      const stored = JSON.parse(localStorage.getItem(lastRouteKey) ?? '[]')
+      expect(stored).toEqual([
+        { originalPath: '/users', translatedPath: '/usuarios' },
+        { originalPath: '/about', translatedPath: '/sobre' },
+      ])
+    })
+  })
+})
