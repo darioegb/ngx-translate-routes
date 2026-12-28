@@ -94,13 +94,13 @@ export class NgxTranslateRoutesHelperService {
   /**
    * Splits the language off the front of a URL. Only a first segment that is one of the
    * app's languages counts (`/es/...`, `/pt-BR/...`), so a route such as `/me/profile`
-   * is left alone. `rest` has no query string and is `/` for a bare language.
+   * is left alone. `rest` has no query string or fragment and is `/` for a bare language.
    */
   private splitLanguage(url: string): {
     language: string | null
     rest: string
   } {
-    const path = url.split('?')[0]
+    const path = url.split(/[?#]/)[0]
     const first = path.split('/')[1] ?? ''
     const language = first
       ? this.getAvailableLanguages().find(
@@ -158,39 +158,30 @@ export class NgxTranslateRoutesHelperService {
     }
   }
 
-  /* istanbul ignore next - Complex SSR language detection with nested loops - difficult to test all branches in browser environment */
   private async detectLanguageFromUrl(
     url: string,
     onlyLanguage?: string,
   ): Promise<string | undefined> {
-    const urlSegments = this.parseUrlSegments(url)
-    if (!urlSegments.length) return undefined
+    const segments = this.parseUrlSegments(url)
+    if (!segments.length) return undefined
 
     const routePrefix = this.config.routePrefix || 'routes'
     const languages = onlyLanguage
       ? [onlyLanguage]
       : this.getAvailableLanguages()
-    const [firstSegment, secondSegment] = urlSegments
 
     await this.loadMissingTranslations(languages)
 
-    for (const lang of languages) {
+    const matches = languages.flatMap((lang) => {
       const translations = this.getRouteTranslations(lang, routePrefix)
-      if (!translations) continue
+      const match = translations && this.matchSegments(translations, segments)
+      return match ? [{ lang, exact: match.exact }] : []
+    })
 
-      const matchedLang = this.findLanguageMatch(
-        translations,
-        firstSegment,
-        secondSegment,
-        urlSegments.length,
-      )
-      if (matchedLang) return lang
-    }
-
-    return undefined
+    // Languages can share a first segment, one that also knows the next segment wins.
+    return (matches.find(({ exact }) => exact) ?? matches[0])?.lang
   }
 
-  /* istanbul ignore next */
   private async loadMissingTranslations(languages: string[]): Promise<void> {
     // A language that loaded without a routes section simply has none to offer,
     // reloading it would not change that.
@@ -206,52 +197,63 @@ export class NgxTranslateRoutesHelperService {
     }
   }
 
-  /* istanbul ignore next */
-  private findLanguageMatch(
+  /**
+   * Maps translated segments back to the original ones. `exact` is false when the first
+   * segment belongs to a nested entry that has no translation for the second one, which
+   * is then taken as written (a route param such as the `42` of `/tienda/42`).
+   */
+  private matchSegments(
     translations: Record<string, unknown>,
-    firstSegment: string,
-    secondSegment: string,
-    urlSegmentCount: number,
-  ): boolean {
-    for (const key in translations) {
-      const value = translations[key]
+    segments: string[],
+  ): { originalPath: string; exact: boolean } | null {
+    const [first, second] = segments
+    const restFrom = (index: number) =>
+      segments
+        .slice(index)
+        .map((segment) => this.originalSegment(translations, segment))
+    let partial: string | null = null
 
-      if (value === firstSegment) return true
-
-      if (value && typeof value === 'object') {
-        const matchFound = this.checkNestedTranslation(
-          value as Record<string, unknown>,
-          firstSegment,
-          secondSegment,
-          urlSegmentCount,
-        )
-        if (matchFound) return true
+    for (const [key, value] of Object.entries(translations)) {
+      if (value === first) {
+        return { originalPath: [key, ...restFrom(1)].join('/'), exact: true }
       }
+      if (!value || typeof value !== 'object') continue
+
+      const nested = value as Record<string, unknown>
+      if (nested['root'] !== first) continue
+      if (!second) return { originalPath: key, exact: true }
+
+      const child = Object.keys(nested).find(
+        (childKey) =>
+          childKey !== 'root' &&
+          childKey !== 'params' &&
+          nested[childKey] === second,
+      )
+      if (child) {
+        return {
+          originalPath: [key, child, ...restFrom(2)].join('/'),
+          exact: true,
+        }
+      }
+      partial ??= [key, ...restFrom(1)].join('/')
     }
-    return false
+
+    return partial === null ? null : { originalPath: partial, exact: false }
   }
 
-  /* istanbul ignore next */
-  private checkNestedTranslation(
-    obj: Record<string, unknown>,
-    firstSegment: string,
-    secondSegment: string,
-    urlSegmentCount: number,
-  ): boolean {
-    if (obj['root'] !== firstSegment) return false
-
-    if (urlSegmentCount === 1 || !secondSegment) return true
-
-    for (const childKey in obj) {
-      if (
-        childKey !== 'root' &&
-        childKey !== 'params' &&
-        obj[childKey] === secondSegment
-      ) {
-        return true
-      }
-    }
-    return false
+  /** Undoes the translation of a single segment. One with no translation is kept, like a param value. */
+  private originalSegment(
+    translations: Record<string, unknown>,
+    segment: string,
+  ): string {
+    const entry = Object.entries(translations).find(
+      ([, value]) =>
+        value === segment ||
+        (!!value &&
+          typeof value === 'object' &&
+          (value as Record<string, unknown>)['root'] === segment),
+    )
+    return entry ? entry[0] : segment
   }
 
   /**
@@ -288,91 +290,19 @@ export class NgxTranslateRoutesHelperService {
     })
   }
 
-  /* istanbul ignore next - Complex SSR translation detection - difficult to test all branches in browser environment */
   async detectLanguageFromTranslatedUrl(
     url: string,
     onlyLanguage?: string,
   ): Promise<{ originalPath: string; language: string } | null> {
-    const lang = await this.detectLanguageFromUrl(url, onlyLanguage)
-    if (!lang) return null
+    const language = await this.detectLanguageFromUrl(url, onlyLanguage)
+    if (!language) return null
 
-    const urlSegments = this.parseUrlSegments(url)
     const routePrefix = this.config.routePrefix || 'routes'
-    const translations = this.getRouteTranslations(lang, routePrefix) ?? {}
-    const [firstSegment, secondSegment] = urlSegments
-
-    return this.findOriginalPath(
-      translations,
-      urlSegments,
-      firstSegment,
-      secondSegment,
-      lang,
+    const match = this.matchSegments(
+      this.getRouteTranslations(language, routePrefix) ?? {},
+      this.parseUrlSegments(url),
     )
-  }
-
-  /* istanbul ignore next */
-  private findOriginalPath(
-    translations: Record<string, unknown>,
-    urlSegments: string[],
-    firstSegment: string,
-    secondSegment: string,
-    lang: string,
-  ): { originalPath: string; language: string } | null {
-    for (const key in translations) {
-      const value = translations[key]
-
-      if (value === firstSegment) {
-        return { originalPath: key, language: lang }
-      }
-
-      if (value && typeof value === 'object') {
-        const result = this.findNestedOriginalPath(
-          value as Record<string, unknown>,
-          key,
-          urlSegments,
-          firstSegment,
-          secondSegment,
-          lang,
-        )
-        if (result) return result
-      }
-    }
-
-    return null
-  }
-
-  /* istanbul ignore next */
-  private findNestedOriginalPath(
-    obj: Record<string, unknown>,
-    key: string,
-    urlSegments: string[],
-    firstSegment: string,
-    secondSegment: string,
-    lang: string,
-  ): { originalPath: string; language: string } | null {
-    if (obj['root'] !== firstSegment) return null
-
-    if (urlSegments.length === 1) {
-      return { originalPath: key, language: lang }
-    }
-
-    for (const childKey in obj) {
-      if (
-        childKey !== 'root' &&
-        childKey !== 'params' &&
-        obj[childKey] === secondSegment
-      ) {
-        const remainingPath = urlSegments.slice(2).join('/')
-        return {
-          originalPath: remainingPath
-            ? `${key}/${childKey}/${remainingPath}`
-            : `${key}/${childKey}`,
-          language: lang,
-        }
-      }
-    }
-
-    return null
+    return match && { originalPath: match.originalPath, language }
   }
 
   async translateRoute(): Promise<void> {

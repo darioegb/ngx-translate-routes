@@ -118,7 +118,41 @@ export class NgxTranslateRoutesService {
       return
     }
 
+    if (this.registerParamRoute(translatedPath, originalPath)) return
+
     await this.registerNestedRoute(translatedPath, originalPath)
+  }
+
+  /** Registers `usuarios/:id` for a URL such as `/usuarios/42` that belongs to `users/:id`. */
+  private registerParamRoute(
+    translatedPath: string,
+    originalPath: string,
+  ): boolean {
+    const original = originalPath.split('/').filter(Boolean)
+    const translated = translatedPath.split('/').filter(Boolean)
+
+    const route = this.router.config.find(({ path }) => {
+      const pattern = path?.split('/') ?? []
+      return (
+        path?.includes(':') &&
+        !pattern[0].startsWith(':') &&
+        pattern.length === original.length &&
+        pattern.every((part, i) => part.startsWith(':') || part === original[i])
+      )
+    })
+    if (!route?.path) return false
+
+    // Aligned from the end: the translated URL can carry a language prefix.
+    const pattern = route.path.split('/')
+    const offset = translated.length - pattern.length
+    const path = translated
+      .map((part, i) =>
+        pattern[i - offset]?.startsWith(':') ? pattern[i - offset] : part,
+      )
+      .join('/')
+
+    this.router.config.unshift({ ...route, path })
+    return true
   }
 
   /* istanbul ignore next - SSR nested route registration - difficult to test in browser environment */
