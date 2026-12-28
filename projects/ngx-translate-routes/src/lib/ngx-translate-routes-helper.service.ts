@@ -323,7 +323,11 @@ export class NgxTranslateRoutesHelperService {
           { originalPath: result.originalPath, translatedPath: result.newPath },
         ])
       } else {
-        this.updateLocationIfChanged(result.routeUrl, result.queryParams)
+        this.updateLocationIfChanged(
+          result.routeUrl,
+          result.queryParams,
+          result.fragment,
+        )
       }
     } catch (error) {
       /* istanbul ignore next */
@@ -338,6 +342,7 @@ export class NgxTranslateRoutesHelperService {
   private async processRouteTranslation(): Promise<{
     routeUrl: string
     queryParams: Params
+    fragment: string | undefined
     originalPath: string
     newPath: string
   } | null> {
@@ -351,6 +356,7 @@ export class NgxTranslateRoutesHelperService {
 
     const { routeTranslationStrategy, routesUsingStrategy } = this.config
     const queryParams = urlTree?.queryParams ?? {}
+    const fragment = urlTree?.fragment ?? undefined
     const needsQueryTranslation = this.shouldTranslateQueryParams(queryParams)
 
     const translatedPaths = await Promise.all(
@@ -402,15 +408,19 @@ export class NgxTranslateRoutesHelperService {
       : queryParams
 
     const originalPath = this.router
-      .createUrlTree([], { queryParams: urlTree.queryParams })
+      .createUrlTree([], { queryParams: urlTree.queryParams, fragment })
       .toString()
     const newPath = this.router
-      .createUrlTree([routeUrl], { queryParams: translatedQueryParams })
+      .createUrlTree([routeUrl], {
+        queryParams: translatedQueryParams,
+        fragment,
+      })
       .toString()
 
     return {
       routeUrl,
       queryParams: translatedQueryParams,
+      fragment,
       originalPath,
       newPath,
     }
@@ -475,15 +485,17 @@ export class NgxTranslateRoutesHelperService {
   private updateLocationIfChanged(
     newRouteUrl: string,
     queryParams?: Params,
+    fragment?: string,
   ): void {
     const currentPathWithParams = this.router
       .createUrlTree([], {
         queryParams: this.router.parseUrl(this.location.path()).queryParams,
+        fragment,
       })
       .toString()
 
     const newPathWithParams = this.router
-      .createUrlTree([newRouteUrl], { queryParams })
+      .createUrlTree([newRouteUrl], { queryParams, fragment })
       .toString()
 
     const translatedPaths: RoutePath[] =
@@ -492,19 +504,21 @@ export class NgxTranslateRoutesHelperService {
       (path) => path.originalPath === currentPathWithParams,
     )
 
-    /* istanbul ignore next */
-    if (index >= 0) {
-      translatedPaths[index].translatedPath = newPathWithParams
-    } else {
-      translatedPaths.push({
-        originalPath: currentPathWithParams,
-        translatedPath: newPathWithParams,
-      })
-    }
+    // The latest visit goes last, the oldest entries are the ones dropped when storage is full.
+    if (index >= 0) translatedPaths.splice(index, 1)
+    translatedPaths.push({
+      originalPath: currentPathWithParams,
+      translatedPath: newPathWithParams,
+    })
 
     /* istanbul ignore next */
     if (this.stateService.isClientSide()) {
-      this.location.replaceState(newPathWithParams)
+      // Without the state, the router loses `navigationId` and the app its own `state`.
+      this.location.replaceState(
+        newPathWithParams,
+        '',
+        this.location.getState(),
+      )
     }
 
     this.stateService.setItem(lastRouteKey, translatedPaths)

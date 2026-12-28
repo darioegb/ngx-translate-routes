@@ -267,18 +267,18 @@ export class NgxTranslateRoutesService {
 
   private async resolveDirectUrl(): Promise<void> {
     try {
-      const url = this.location.path()
+      const url = this.location.path(true)
       const resolved = await this.helperService.resolveDirectUrl(url)
       if (!resolved) return
 
-      const path = url.split('?')[0]
-      const query = url.slice(path.length)
+      const path = url.split(/[?#]/)[0]
+      const queryAndFragment = url.slice(path.length)
       const target = resolved.originalPath.startsWith('/')
         ? resolved.originalPath
         : `/${resolved.originalPath}`
       this._directUrl = {
         path,
-        target: target + query,
+        target: target + queryAndFragment,
         language: resolved.language,
       }
     } catch (error) {
@@ -346,14 +346,27 @@ export class NgxTranslateRoutesService {
       (isInitial ? this.directUrlTarget(event.url) : null)
 
     if (target) {
-      this.router.navigateByUrl(target, { skipLocationChange: true })
+      // This navigation replaces the one the browser started, hand over the app's `state`.
+      const state = this.appState(event)
+      this.router.navigateByUrl(target, {
+        skipLocationChange: true,
+        ...(state && { state }),
+      })
     }
 
     this.restoreWildcardRoute(lastRoute)
   }
 
+  /** The `state` the app navigated with, without the ids the router keeps next to it. */
+  private appState(event: NavigationStart): Record<string, unknown> | null {
+    const entries = Object.entries(event.restoredState ?? {}).filter(
+      ([key]) => key !== 'navigationId' && !key.startsWith('ɵ'),
+    )
+    return entries.length ? Object.fromEntries(entries) : null
+  }
+
   private directUrlTarget(url: string): string | null {
-    return url.split('?')[0] === this._directUrl?.path
+    return url.split(/[?#]/)[0] === this._directUrl?.path
       ? this._directUrl.target
       : null
   }
@@ -383,10 +396,14 @@ export class NgxTranslateRoutesService {
   private async handleLanguageChange(): Promise<void> {
     const translatedPaths: RoutePath[] = this.getTranslatedPaths()
     const lastTranslatedPath = translatedPaths.find(
-      (path) => path.translatedPath === this.location.path(),
+      (path) => path.translatedPath === this.location.path(true),
     )
     if (lastTranslatedPath) {
-      this.location.replaceState(lastTranslatedPath.originalPath)
+      this.location.replaceState(
+        lastTranslatedPath.originalPath,
+        '',
+        this.location.getState(),
+      )
       this.stateService.removeItem(lastRouteKey)
     }
     await this.checkConfigValueAndMakeTranslations()
