@@ -7,6 +7,7 @@ import { RoutePath } from './ngx-translate-routes.interfaces'
 import { NGX_TRANSLATE_ROUTES_CONFIG } from './ngx-translate-routes.token'
 import { lastRouteKey } from './ngx-translate-routes.constants'
 import { NgxTranslateRoutesStateService } from './ngx-translate-routes-state.service'
+import { decodeSegment } from './ngx-translate-routes.utils'
 
 @Injectable({
   providedIn: 'root',
@@ -206,7 +207,8 @@ export class NgxTranslateRoutesHelperService {
     translations: Record<string, unknown>,
     segments: string[],
   ): { originalPath: string; exact: boolean } | null {
-    const [first, second] = segments
+    // Only the comparison is decoded, a param value goes on exactly as it came in the URL.
+    const [first, second] = segments.map(decodeSegment)
     const restFrom = (index: number) =>
       segments
         .slice(index)
@@ -246,12 +248,13 @@ export class NgxTranslateRoutesHelperService {
     translations: Record<string, unknown>,
     segment: string,
   ): string {
+    const text = decodeSegment(segment)
     const entry = Object.entries(translations).find(
       ([, value]) =>
-        value === segment ||
+        value === text ||
         (!!value &&
           typeof value === 'object' &&
-          (value as Record<string, unknown>)['root'] === segment),
+          (value as Record<string, unknown>)['root'] === text),
     )
     return entry ? entry[0] : segment
   }
@@ -267,7 +270,7 @@ export class NgxTranslateRoutesHelperService {
   ): Promise<{ originalPath: string; language: string | null } | null> {
     const { language: prefix, rest } = this.splitLanguage(pathname)
     const hasPrefix = prefix !== null
-    const firstSegment = rest.split('/')[1]
+    const firstSegment = decodeSegment(rest.split('/')[1] ?? '')
 
     if (!firstSegment) {
       return hasPrefix ? { originalPath: '/', language: prefix } : null

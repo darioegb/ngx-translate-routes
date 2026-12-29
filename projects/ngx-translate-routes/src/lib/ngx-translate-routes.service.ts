@@ -17,6 +17,7 @@ import { NgxTranslateRoutesHelperService } from './ngx-translate-routes-helper.s
 import { NgxTranslateRoutesTitleStrategy } from './ngx-translate-routes-title.strategy'
 import { lastRouteKey } from './ngx-translate-routes.constants'
 import { NgxTranslateRoutesStateService } from './ngx-translate-routes-state.service'
+import { decodePath } from './ngx-translate-routes.utils'
 
 @Injectable({
   providedIn: 'root',
@@ -99,9 +100,12 @@ export class NgxTranslateRoutesService {
 
   /* istanbul ignore next - SSR route registration - difficult to test in browser environment */
   private async registerRoute(
-    translatedPath: string,
-    originalPath: string,
+    translatedUrl: string,
+    originalUrl: string,
   ): Promise<void> {
+    // The router matches its config against decoded segments.
+    const translatedPath = decodePath(translatedUrl)
+    const originalPath = decodePath(originalUrl)
     const originalRoute = this.router.config.find(
       (route) =>
         route.path === originalPath ||
@@ -120,7 +124,8 @@ export class NgxTranslateRoutesService {
 
     if (this.registerParamRoute(translatedPath, originalPath)) return
 
-    await this.registerNestedRoute(translatedPath, originalPath)
+    // This one can redirect to the original URL, which has to stay encoded.
+    await this.registerNestedRoute(translatedPath, originalUrl)
   }
 
   /** Registers `usuarios/:id` for a URL such as `/usuarios/42` that belongs to `users/:id`. */

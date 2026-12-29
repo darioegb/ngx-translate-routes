@@ -1,5 +1,10 @@
 import { Location } from '@angular/common'
-import { Component, provideZonelessChangeDetection } from '@angular/core'
+import { MOCK_PLATFORM_LOCATION_CONFIG } from '@angular/common/testing'
+import {
+  ApplicationInitStatus,
+  Component,
+  provideZonelessChangeDetection,
+} from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { Router, Routes, provideRouter } from '@angular/router'
 import { TranslateService } from '@ngx-translate/core'
@@ -24,6 +29,7 @@ const TRANSLATIONS = {
       about: 'sobre',
       users: 'usuarios',
       edit: 'editar',
+      team: 'compañía',
       store: { root: 'tienda', cart: 'carrito' },
     },
   },
@@ -42,6 +48,8 @@ describe('navigation with the real router', () => {
     const routes: Routes = [
       '',
       'about',
+      'team',
+      'team/:id',
       'users',
       'users/:id',
       'users/:id/edit',
@@ -61,7 +69,8 @@ describe('navigation with the real router', () => {
     })
     router = TestBed.inject(Router)
     location = TestBed.inject(Location)
-    // What bootstrapping does: it also makes the router listen to back/forward.
+    // What bootstrapping does: wait for the initializers, then navigate and listen to back/forward.
+    await TestBed.inject(ApplicationInitStatus).donePromise
     router.initialNavigation()
     await firstValueFrom(TestBed.inject(TranslateService).use(lang))
     await settle()
@@ -87,6 +96,12 @@ describe('navigation with the real router', () => {
       ['/tienda/carrito', 'store/cart', 'es'],
       ['/tienda/carrito/7/editar', 'store/cart/7/edit', 'es'],
       ['/es/usuarios/42', 'users/42', 'es'],
+      ['/compa%C3%B1%C3%ADa', 'team', 'es'],
+      ['/usuarios/42/compa%C3%B1%C3%ADa', 'users/42/team', 'es'],
+      // The value of a param is not decoded, nor is a malformed one a failure.
+      ['/usuarios/a%2Fb', 'users/a%2Fb', 'es'],
+      ['/usuarios/jos%C3%A9', 'users/jos%C3%A9', 'es'],
+      ['/usuarios/100%', 'users/100%', 'es'],
       // Both `en` and `fr` have a `shop`, the second segment tells them apart.
       ['/shop/panier', 'shop/cart', 'fr'],
       ['/shop/42', 'shop/42', 'en'],
@@ -102,6 +117,32 @@ describe('navigation with the real router', () => {
         })
       })
     }
+
+    it('opens the page of a translated URL with accents', async () => {
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: MOCK_PLATFORM_LOCATION_CONFIG,
+            useValue: { startUrl: 'http://localhost/compa%C3%B1%C3%ADa/42' },
+          },
+        ],
+      })
+      await setup()
+
+      expect(router.url).toBe('/team/42')
+      expect(location.path()).toBe('/compa%C3%B1%C3%ADa/42')
+    })
+
+    it('registers a route with accents the way the router matches it', async () => {
+      await setup()
+      const service = TestBed.inject(NgxTranslateRoutesService)
+
+      await service['registerRoute']('/compa%C3%B1%C3%ADa', 'team')
+      expect(router.config[0].path).toBe('compañía')
+
+      await service['registerRoute']('/compa%C3%B1%C3%ADa/42', 'team/42')
+      expect(router.config[0].path).toBe('compañía/:id')
+    })
 
     it('registers the param route the server has to render', async () => {
       await setup()
