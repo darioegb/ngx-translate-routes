@@ -1,3 +1,10 @@
+## <small>4.0.2 (2026-12-29)</small>
+
+* Merge pull request #96 from darioegb/test/e2e-playwright ([cdb9007](https://github.com/darioegb/ngx-translate-routes/commit/cdb9007)), closes [#96](https://github.com/darioegb/ngx-translate-routes/issues/96)
+* Merge pull request #97 from darioegb/fix/initial-language-in-path ([b63be18](https://github.com/darioegb/ngx-translate-routes/commit/b63be18)), closes [#97](https://github.com/darioegb/ngx-translate-routes/issues/97)
+* fix: use the fallback language in the path until the app picks one ([caef8e2](https://github.com/darioegb/ngx-translate-routes/commit/caef8e2))
+* test: add browser tests for SSR and client-only builds ([d7f3a1f](https://github.com/darioegb/ngx-translate-routes/commit/d7f3a1f))
+
 ## <small>4.0.1 (2026-12-29)</small>
 
 * Merge pull request #95 from darioegb/fix/v4.0.1 ([cb47e8b](https://github.com/darioegb/ngx-translate-routes/commit/cb47e8b)), closes [#95](https://github.com/darioegb/ngx-translate-routes/issues/95)
