@@ -142,6 +142,7 @@ export function createLocationMock(path = '/current-path') {
     go: vi.fn((newPath: string) => {
       currentPath = newPath
     }),
+    getState: vi.fn(() => null),
     back: vi.fn(),
     forward: vi.fn(),
     prepareExternalUrl: vi.fn((url: string) => url),
