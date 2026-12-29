@@ -39,6 +39,33 @@ Only a first segment that is listed in `availableLanguages` is read as a languag
 
 A shared link or a new tab, such as `/es/sobreNosotros`, is resolved from the loaded translations, so it lands on the right route without any stored state.
 
+## Links to other languages
+
+`translateUrl()` gives the URL of a route in another language, without changing the current one. Use it for a language selector made of real links:
+
+```typescript
+private readonly translateRoutes = inject(NgxTranslateRoutesService)
+private readonly router = inject(Router)
+
+spanishUrl = this.translateRoutes.translateUrl(this.router.url, 'es') // Promise<'/es/sobreNosotros'>
+```
+
+It keeps the query string and the fragment, and also accepts a URL that is already translated. It rejects for a language that is not in `availableLanguages`. In an app served under a sub-path, pass the result through `Location.prepareExternalUrl()` before using it as an `href`.
+
+The children of a lazy route are only known for the current page. For other lazy URLs, a param value that matches a translation key is translated.
+
+## Child routes
+
+A nested translation is used for the child of that route: with the keys below, `/users/profile/1` is written as `/usuarios/perfil/1`.
+
+```json
+{
+  "routes": {
+    "users": { "root": "usuarios", "profile": "perfil" }
+  }
+}
+```
+
 ## App Component
 
 Persist the selected language to storage and restore it on load:

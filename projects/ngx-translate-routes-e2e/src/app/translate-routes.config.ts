@@ -2,6 +2,7 @@ import {
   NgxTranslateRoutesConfig,
   withCookieCache,
   withLanguageInPath,
+  withQueryParamsTranslation,
 } from 'projects/ngx-translate-routes/src/public-api'
 
 /** Set by the tests before the app loads, so one build covers both storages. */
@@ -13,5 +14,6 @@ export const translateRoutesConfig: NgxTranslateRoutesConfig = {
 
 export const translateRoutesFeatures = [
   withLanguageInPath({ includeDefault: true }),
+  withQueryParamsTranslation(),
   ...(useCookies ? [withCookieCache()] : []),
 ]

@@ -39,6 +39,33 @@ Solo se lee como idioma un primer segmento que esté en `availableLanguages`, in
 
 Un enlace compartido o una pestaña nueva, como `/es/sobreNosotros`, se resuelve a partir de las traducciones cargadas, así que llega a la ruta correcta sin necesidad de estado guardado.
 
+## Links a otros idiomas
+
+`translateUrl()` devuelve la URL de una ruta en otro idioma, sin cambiar el actual. Sirve para un selector de idioma con links reales:
+
+```typescript
+private readonly translateRoutes = inject(NgxTranslateRoutesService)
+private readonly router = inject(Router)
+
+urlEnEspanol = this.translateRoutes.translateUrl(this.router.url, 'es') // Promise<'/es/sobreNosotros'>
+```
+
+Conserva la query string y el fragment, y también acepta una URL ya traducida. Falla con un idioma que no está en `availableLanguages`. Si la app se sirve bajo una sub-ruta, pasa el resultado por `Location.prepareExternalUrl()` antes de usarlo como `href`.
+
+Los hijos de una ruta lazy solo se conocen para la página actual. En otras URLs lazy, un valor de parámetro que coincide con una clave se traduce.
+
+## Rutas hijas
+
+La traducción anidada se usa para el hijo de esa ruta: con estas claves, `/users/profile/1` se escribe `/usuarios/perfil/1`.
+
+```json
+{
+  "routes": {
+    "users": { "root": "usuarios", "profile": "perfil" }
+  }
+}
+```
+
 ## Componente Raíz
 
 Persiste el idioma seleccionado y recupéralo al cargar:

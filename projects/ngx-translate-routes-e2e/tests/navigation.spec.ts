@@ -45,6 +45,34 @@ test.describe('translated URLs opened directly', () => {
     ['/en/company/42', 'team 42', '/en/company/42', 'Team 42'],
     ['/team/42', 'team 42', '/en/company/42', 'Team 42'],
     ['/es/usuarios/perfil/1', 'member 1', '/es/usuarios/perfil/1', 'Miembro 1'],
+    // Param values that read like a translation stay as they are, in lazy routes too.
+    ['/es/compañía/home', 'team home', '/es/compañía/home', 'Equipo home'],
+    ['/team/home', 'team home', '/en/company/home', 'Team home'],
+    [
+      '/es/usuarios/perfil/home',
+      'member home',
+      '/es/usuarios/perfil/home',
+      'Miembro home',
+    ],
+    // Only the query params with a translation are renamed.
+    [
+      '/team/42?tab=1&page=2',
+      'team 42',
+      '/en/company/42?tab=1&page=2',
+      'Team 42',
+    ],
+    [
+      '/es/search?term=a&page=2',
+      'home',
+      '/es/buscar?termino=a&page=2',
+      'Inicio',
+    ],
+    [
+      '/es/buscar?termino=a&page=2',
+      'home',
+      '/es/buscar?termino=a&page=2',
+      'Inicio',
+    ],
     ['/nothing-here', 'not found', '/nothing-here', 'Not found'],
   ]
   for (const [url, content, finalUrl, title] of cases) {
@@ -105,6 +133,17 @@ test('translates the current URL when the language changes', async ({
   await page.getByRole('button', { name: 'es', exact: true }).click()
   await expectPage(page, 'team 42', '/es/compañía/42?tab=1#top')
   await expect(page).toHaveTitle('Equipo 42')
+})
+
+test('links to the current page in another language', async ({ page }) => {
+  await page.goto(encodeURI('/es/compañía/42?tab=1#top'))
+  await expectPage(page, 'team 42', '/es/compañía/42?tab=1#top')
+  const english = page.getByTestId('english')
+  await expect(english).toHaveAttribute('href', '/en/company/42?tab=1#top')
+
+  await english.click()
+  await expectPage(page, 'team 42', '/en/company/42?tab=1#top')
+  await expect(page).toHaveTitle('Team 42')
 })
 
 test('goes back and forward through translated URLs', async ({ page }) => {

@@ -68,8 +68,23 @@ export class NgxTranslateRoutesService {
       )
       .subscribe(() => {
         this.helperService.clearTranslationCache()
-        this.handleLanguageChange()
+        this.handleLanguageChange().catch((error: unknown) => {
+          if (this.config.onError) {
+            this.config.onError(error)
+          } else {
+            console.error('Error handling the language change:', error)
+          }
+        })
       })
+  }
+
+  /**
+   * The URL of a route in another language, without changing the current one, e.g. for the
+   * links of a language selector: `translateUrl(router.url, 'es')` gives `/es/sobreNosotros`.
+   * Query params and fragment are kept. Rejects for a language that is not available.
+   */
+  translateUrl(url: string, lang: string): Promise<string> {
+    return this.helperService.translateUrl(url, lang)
   }
 
   /* istanbul ignore next - SSR-specific route translation - difficult to test in browser environment */

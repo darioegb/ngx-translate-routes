@@ -39,6 +39,7 @@ const TRANSLATIONS = {
       about: 'sobre',
       users: 'usuarios',
       edit: 'editar',
+      members: { root: 'miembros', profile: 'perfil' },
       team: 'compañía',
       store: { root: 'tienda', cart: 'carrito' },
     },
@@ -63,6 +64,7 @@ describe('navigation with the real router', () => {
       'users',
       'users/:id',
       'users/:id/edit',
+      'store/cart',
       'store/:id',
     ].map((path) => ({ path, component: PageComponent }))
 
@@ -104,6 +106,10 @@ describe('navigation with the real router', () => {
       ['/usuarios/42?tab=1#top', 'users/42', 'es'],
       ['/tienda/42', 'store/42', 'es'],
       ['/tienda/carrito', 'store/cart', 'es'],
+      // The value of a param can read like a translation.
+      ['/usuarios/sobre', 'users/sobre', 'es'],
+      ['/usuarios/sobre/editar', 'users/sobre/edit', 'es'],
+      ['/tienda/sobre', 'store/sobre', 'es'],
       ['/tienda/carrito/7/editar', 'store/cart/7/edit', 'es'],
       ['/es/usuarios/42', 'users/42', 'es'],
       ['/compa%C3%B1%C3%ADa', 'team', 'es'],
@@ -170,6 +176,164 @@ describe('navigation with the real router', () => {
       expect(router.routerState.snapshot.root.firstChild?.params).toEqual({
         id: '42',
       })
+    })
+  })
+
+  describe('nested translation keys', () => {
+    const routes = [
+      { path: 'members/profile/:id', component: PageComponent },
+      { path: 'profile', component: PageComponent },
+    ]
+
+    it('are written in the URL and read back', async () => {
+      await setup()
+      router.resetConfig(routes)
+      await go('/members/profile/1')
+      const helper = TestBed.inject(NgxTranslateRoutesHelperService)
+
+      expect(location.path()).toBe('/miembros/perfil/1')
+      expect(await helper.resolveDirectUrl(location.path())).toEqual({
+        originalPath: 'members/profile/1',
+        language: 'es',
+      })
+    })
+
+    it('only apply under their parent', async () => {
+      await setup()
+      router.resetConfig(routes)
+      await go('/profile')
+
+      expect(location.path()).toBe('/profile')
+    })
+  })
+
+  describe('translateUrl()', () => {
+    const translateUrl = (url: string, lang: string) =>
+      TestBed.inject(NgxTranslateRoutesService).translateUrl(url, lang)
+
+    it('translates a route without changing anything', async () => {
+      await setup()
+      await go('/about')
+
+      expect(await translateUrl('/about?a=1#top', 'en')).toBe(
+        '/about-us?a=1#top',
+      )
+      expect(await translateUrl('/users/about/edit', 'es')).toBe(
+        '/usuarios/about/editar',
+      )
+      expect(await translateUrl('/team/42', 'es')).toBe(
+        '/compa%C3%B1%C3%ADa/42',
+      )
+      expect(location.path()).toBe('/sobre')
+      expect(TestBed.inject(TranslateService).getCurrentLang()).toBe('es')
+    })
+
+    it('accepts a URL that is already translated', async () => {
+      await setup()
+
+      expect(await translateUrl('/es/sobre?a=1', 'en')).toBe('/about-us?a=1')
+    })
+
+    it('gives what navigating writes, lazy routes included', async () => {
+      await setup()
+      router.resetConfig([
+        {
+          path: 'users',
+          loadChildren: async () => [
+            { path: ':id/edit', component: PageComponent },
+          ],
+        },
+      ])
+      await go('/users/about/edit')
+
+      expect(await translateUrl(router.url, 'es')).toBe(location.path())
+    })
+
+    it('leaves a route that skips translation as it is', async () => {
+      await setup()
+      router.resetConfig([
+        {
+          path: 'about',
+          component: PageComponent,
+          data: { skipTranslation: true },
+        },
+        { path: '', component: PageComponent },
+      ])
+
+      expect(await translateUrl('/about?a=1', 'es')).toBe('/about?a=1')
+    })
+
+    it('rejects a language the app does not have', async () => {
+      await setup()
+
+      await expect(translateUrl('/about', 'de')).rejects.toThrow('"de"')
+    })
+  })
+
+  describe('query params without a translation', () => {
+    it('keep their names', async () => {
+      await setup('es', withQueryParamsTranslation())
+      router.resetConfig([{ path: 'about', component: PageComponent }])
+      await go('/about?page=2&utm_source=mail')
+
+      expect(location.path()).toBe('/sobre?page=2&utm_source=mail')
+    })
+  })
+
+  describe('a failure while handling a language change', () => {
+    it('is reported instead of being left unhandled', async () => {
+      await setup()
+      await go('/about')
+      const failure = new Error('boom')
+      const service = TestBed.inject(NgxTranslateRoutesService)
+      vi.spyOn(
+        service,
+        'checkConfigValueAndMakeTranslations',
+      ).mockRejectedValue(failure)
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+      await firstValueFrom(TestBed.inject(TranslateService).use('en'))
+      await settle()
+
+      expect(log).toHaveBeenCalledWith(
+        'Error handling the language change:',
+        failure,
+      )
+      log.mockRestore()
+    })
+  })
+
+  describe('param values', () => {
+    const cases = [
+      ['/users/about', '/usuarios/about'],
+      ['/users/about/edit', '/usuarios/about/editar'],
+      ['/store/about', '/tienda/about'],
+    ]
+    for (const [url, translated] of cases) {
+      it(`are not translated in ${url}`, async () => {
+        await setup()
+        await go(url)
+
+        expect(location.path()).toBe(translated)
+      })
+    }
+
+    it('are not translated in a lazy or nested route', async () => {
+      await setup()
+      router.resetConfig([
+        {
+          path: 'users',
+          loadChildren: async () => [
+            {
+              path: '',
+              children: [{ path: ':id/edit', component: PageComponent }],
+            },
+          ],
+        },
+      ])
+      await go('/users/about/edit')
+
+      expect(location.path()).toBe('/usuarios/about/editar')
     })
   })
 
@@ -356,6 +520,22 @@ describe('an app that has not picked a language', () => {
     await settle()
 
     expect(location.path()).toBe('/about-us?name=1')
+  })
+
+  it('translates a URL to a language it still has to load', async () => {
+    const { router, translate } = setup(
+      withLanguageInPath({ includeDefault: true }),
+      withQueryParamsTranslation(),
+    )
+    await router.navigateByUrl('/about')
+    await settle()
+    const service = TestBed.inject(NgxTranslateRoutesService)
+
+    expect(await service.translateUrl('/about?name=1', 'es')).toBe(
+      '/es/sobre?nombre=1',
+    )
+    expect(await service.translateUrl('/', 'es')).toBe('/es')
+    expect(translate.getCurrentLang()).toBeNull()
   })
 
   it('follows the language picked later, even if it is slow to load', async () => {
