@@ -32,8 +32,12 @@ export class NgxTranslateRoutesHelperService {
     )
   }
 
+  /**
+   * The language being shown. Until the app picks one with `translate.use()` or `lang`,
+   * ngx-translate has no current language and shows the fallback.
+   */
   private get currentLang(): string | null {
-    return this.translate.getCurrentLang()
+    return this.translate.getCurrentLang() ?? this.fallbackLang
   }
 
   get currentLanguage(): string | null {
@@ -152,7 +156,7 @@ export class NgxTranslateRoutesHelperService {
     if (
       detectedLang &&
       this.getAvailableLanguages().includes(detectedLang) &&
-      this.currentLang !== detectedLang
+      this.translate.getCurrentLang() !== detectedLang
     ) {
       await firstValueFrom(this.translate.use(detectedLang))
       this._translationCache.clear()
@@ -393,14 +397,12 @@ export class NgxTranslateRoutesHelperService {
       return originalSegment.length > 0 ? `${acc}/${finalSegment}` : acc
     }, '')
 
-    /* istanbul ignore if */
-    if (this.shouldAddLanguageToPath()) {
-      /* istanbul ignore if */
-      if (this.currentLang) {
-        routeUrl = this.splitLanguage(this.router.url).language
-          ? routeUrl
-          : `/${this.currentLang}${routeUrl}`
-      }
+    if (
+      this.currentLang &&
+      this.shouldAddLanguageToPath() &&
+      !this.splitLanguage(this.router.url).language
+    ) {
+      routeUrl = `/${this.currentLang}${routeUrl}`
     }
 
     const translatedQueryParams = needsQueryTranslation

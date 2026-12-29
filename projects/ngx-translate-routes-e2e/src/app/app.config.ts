@@ -26,7 +26,6 @@ export const appConfig: ApplicationConfig = {
     ),
     provideTranslateService({
       fallbackLang: 'en',
-      lang: 'en',
       loader: provideTranslateLoader(InlineLoader),
     }),
     renderingProviders,
