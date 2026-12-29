@@ -1,3 +1,14 @@
+## 4.1.0 (2026-12-29)
+
+* Merge branch 'main' into fix/keep-param-values ([27de0f1](https://github.com/darioegb/ngx-translate-routes/commit/27de0f1))
+* Merge pull request #98 from darioegb/fix/keep-param-values ([64a45aa](https://github.com/darioegb/ngx-translate-routes/commit/64a45aa)), closes [#98](https://github.com/darioegb/ngx-translate-routes/issues/98)
+* test: check the translation of query params in the browser ([bb8b767](https://github.com/darioegb/ngx-translate-routes/commit/bb8b767))
+* fix: keep the query params that have no translation ([7d762be](https://github.com/darioegb/ngx-translate-routes/commit/7d762be))
+* fix: report a failed language change instead of leaving it unhandled ([7652e4b](https://github.com/darioegb/ngx-translate-routes/commit/7652e4b))
+* feat: add translateUrl() to get the URL of a route in another language ([b405593](https://github.com/darioegb/ngx-translate-routes/commit/b405593))
+* feat: keep the values of route params as they are in translated URLs ([bde3c27](https://github.com/darioegb/ngx-translate-routes/commit/bde3c27))
+* feat: use the nested translation of a child route in the URL ([9e0c525](https://github.com/darioegb/ngx-translate-routes/commit/9e0c525))
+
 ## <small>4.0.2 (2026-12-29)</small>
 
 * Merge pull request #96 from darioegb/test/e2e-playwright ([cdb9007](https://github.com/darioegb/ngx-translate-routes/commit/cdb9007)), closes [#96](https://github.com/darioegb/ngx-translate-routes/issues/96)
