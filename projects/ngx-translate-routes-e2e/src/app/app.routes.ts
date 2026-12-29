@@ -9,6 +9,7 @@ import {
 export const routes: Routes = [
   { path: '', redirectTo: 'home', pathMatch: 'full' },
   { path: 'home', component: HomeComponent, title: 'home' },
+  { path: 'search', component: HomeComponent, title: 'home' },
   { path: 'team/:id', component: TeamComponent, title: 'team' },
   {
     path: 'users',

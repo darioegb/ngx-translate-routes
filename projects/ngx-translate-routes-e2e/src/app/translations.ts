@@ -9,6 +9,7 @@ export const translations: Record<string, TranslationObject> = {
     titles: { home: 'Inicio', team: 'Equipo {{id}}', member: 'Miembro {{id}}' },
     routes: {
       home: 'inicio',
+      search: { root: 'buscar', params: { term: 'termino' } },
       team: 'compañía',
       users: { root: 'usuarios', profile: 'perfil' },
     },

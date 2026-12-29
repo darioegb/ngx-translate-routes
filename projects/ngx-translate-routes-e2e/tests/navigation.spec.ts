@@ -54,6 +54,25 @@ test.describe('translated URLs opened directly', () => {
       '/es/usuarios/perfil/home',
       'Miembro home',
     ],
+    // Only the query params with a translation are renamed.
+    [
+      '/team/42?tab=1&page=2',
+      'team 42',
+      '/en/company/42?tab=1&page=2',
+      'Team 42',
+    ],
+    [
+      '/es/search?term=a&page=2',
+      'home',
+      '/es/buscar?termino=a&page=2',
+      'Inicio',
+    ],
+    [
+      '/es/buscar?termino=a&page=2',
+      'home',
+      '/es/buscar?termino=a&page=2',
+      'Inicio',
+    ],
     ['/nothing-here', 'not found', '/nothing-here', 'Not found'],
   ]
   for (const [url, content, finalUrl, title] of cases) {
