@@ -39,6 +39,7 @@ const TRANSLATIONS = {
       about: 'sobre',
       users: 'usuarios',
       edit: 'editar',
+      members: { root: 'miembros', profile: 'perfil' },
       team: 'compañía',
       store: { root: 'tienda', cart: 'carrito' },
     },
@@ -175,6 +176,34 @@ describe('navigation with the real router', () => {
       expect(router.routerState.snapshot.root.firstChild?.params).toEqual({
         id: '42',
       })
+    })
+  })
+
+  describe('nested translation keys', () => {
+    const routes = [
+      { path: 'members/profile/:id', component: PageComponent },
+      { path: 'profile', component: PageComponent },
+    ]
+
+    it('are written in the URL and read back', async () => {
+      await setup()
+      router.resetConfig(routes)
+      await go('/members/profile/1')
+      const helper = TestBed.inject(NgxTranslateRoutesHelperService)
+
+      expect(location.path()).toBe('/miembros/perfil/1')
+      expect(await helper.resolveDirectUrl(location.path())).toEqual({
+        originalPath: 'members/profile/1',
+        language: 'es',
+      })
+    })
+
+    it('only apply under their parent', async () => {
+      await setup()
+      router.resetConfig(routes)
+      await go('/profile')
+
+      expect(location.path()).toBe('/profile')
     })
   })
 

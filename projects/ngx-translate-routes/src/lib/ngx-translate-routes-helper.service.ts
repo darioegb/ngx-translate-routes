@@ -418,7 +418,13 @@ export class NgxTranslateRoutesHelperService {
         const pathKey = needsQueryTranslation
           ? `${subPath}.${this.config.routeSuffixesWithQueryParams?.route}`
           : subPath
-        return this.getTranslatedPath(pathKey)
+        const translated = await this.getTranslatedPath(pathKey)
+        // Read after the line above, which waits for the language to be loaded.
+        const nested =
+          index === 1
+            ? this.nestedTranslation(this.currentLang, subPaths[0], subPath)
+            : undefined
+        return nested ?? translated
       }),
     )
 
@@ -426,7 +432,7 @@ export class NgxTranslateRoutesHelperService {
       const segment =
         typeof translatedPath === 'string'
           ? translatedPath
-          : translatedPath['root']
+          : (translatedPath['root'] ?? subPaths[index])
       const originalSegment = subPaths[index]
       const routePrefix = this.config.routePrefix
       const finalSegment =
@@ -469,6 +475,21 @@ export class NgxTranslateRoutesHelperService {
       originalPath,
       newPath,
     }
+  }
+
+  /** The translation a route gives its own child: `routes.users.profile`. */
+  private nestedTranslation(
+    lang: string | null,
+    parent: string,
+    child: string,
+  ): string | undefined {
+    if (!lang || child === 'root' || child === 'params') return undefined
+
+    const entry = this.getRouteTranslations(lang, this.config.routePrefix)?.[
+      parent
+    ]
+    const value = (entry as Record<string, unknown> | undefined)?.[child]
+    return typeof value === 'string' ? value : undefined
   }
 
   private shouldTranslateQueryParams(queryParams: Params): boolean {

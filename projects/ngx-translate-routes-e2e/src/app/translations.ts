@@ -10,9 +10,7 @@ export const translations: Record<string, TranslationObject> = {
     routes: {
       home: 'inicio',
       team: 'compañía',
-      // Nested keys resolve an opened URL, the top level one is what writes the segment.
       users: { root: 'usuarios', profile: 'perfil' },
-      profile: 'perfil',
     },
   },
 }
