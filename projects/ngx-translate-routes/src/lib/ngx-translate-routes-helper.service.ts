@@ -548,7 +548,14 @@ export class NgxTranslateRoutesHelperService {
         const pathKey = needsQueryTranslation
           ? `${subPath}.${this.config.routeSuffixesWithQueryParams?.route}`
           : subPath
-        const translated = await translateKey(pathKey)
+        let translated = await translateKey(pathKey)
+        // A route with a plain translation has no `root` entry to look in.
+        if (
+          needsQueryTranslation &&
+          translated.startsWith?.(this._computedConfig.routePrefixDot)
+        ) {
+          translated = await translateKey(subPath)
+        }
         // Read after the line above, which waits for the language to be loaded.
         const nested =
           index === 1
@@ -578,7 +585,7 @@ export class NgxTranslateRoutesHelperService {
       queryParams: needsQueryTranslation
         ? await this.translateQueryParams(
             queryParams,
-            subPaths[subPaths.length - 1],
+            subPaths.at(-1)!,
             translateKey,
           )
         : queryParams,
@@ -654,7 +661,12 @@ export class NgxTranslateRoutesHelperService {
         const translatedKey = await translateKey(
           `${path}.${paramsSuffix}.${key}`,
         )
-        translatedQueryParams[translatedKey] = queryParams[key]
+        // With no translation the lookup gives back the full key, the name stays as it was.
+        const isMissing = translatedKey.startsWith(
+          this._computedConfig.routePrefixDot,
+        )
+        translatedQueryParams[isMissing ? key : translatedKey] =
+          queryParams[key]
       }),
     )
 

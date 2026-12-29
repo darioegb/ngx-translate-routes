@@ -270,6 +270,39 @@ describe('navigation with the real router', () => {
     })
   })
 
+  describe('query params without a translation', () => {
+    it('keep their names', async () => {
+      await setup('es', withQueryParamsTranslation())
+      router.resetConfig([{ path: 'about', component: PageComponent }])
+      await go('/about?page=2&utm_source=mail')
+
+      expect(location.path()).toBe('/sobre?page=2&utm_source=mail')
+    })
+  })
+
+  describe('a failure while handling a language change', () => {
+    it('is reported instead of being left unhandled', async () => {
+      await setup()
+      await go('/about')
+      const failure = new Error('boom')
+      const service = TestBed.inject(NgxTranslateRoutesService)
+      vi.spyOn(
+        service,
+        'checkConfigValueAndMakeTranslations',
+      ).mockRejectedValue(failure)
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+      await firstValueFrom(TestBed.inject(TranslateService).use('en'))
+      await settle()
+
+      expect(log).toHaveBeenCalledWith(
+        'Error handling the language change:',
+        failure,
+      )
+      log.mockRestore()
+    })
+  })
+
   describe('param values', () => {
     const cases = [
       ['/users/about', '/usuarios/about'],
