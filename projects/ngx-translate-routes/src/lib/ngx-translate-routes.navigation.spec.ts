@@ -7,11 +7,21 @@ import {
 } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { Router, Routes, provideRouter } from '@angular/router'
-import { TranslateService } from '@ngx-translate/core'
-import { firstValueFrom } from 'rxjs'
+import {
+  TranslateLoader,
+  TranslateService,
+  TranslationObject,
+  provideTranslateLoader,
+  provideTranslateService,
+} from '@ngx-translate/core'
+import { delay, firstValueFrom, of } from 'rxjs'
 import { provideTestTranslations } from '../test/test-helpers'
 import { lastRouteKey, maxStoredRoutes } from './ngx-translate-routes.constants'
-import { withCookieCache } from './ngx-translate-routes.features'
+import {
+  withCookieCache,
+  withLanguageInPath,
+  withQueryParamsTranslation,
+} from './ngx-translate-routes.features'
 import { NgxTranslateRoutesHelperService } from './ngx-translate-routes-helper.service'
 import { NgxTranslateRoutesFeature } from './ngx-translate-routes.interfaces'
 import { provideNgxTranslateRoutes } from './ngx-translate-routes.providers'
@@ -278,5 +288,98 @@ describe('navigation with the real router', () => {
         { originalPath: '/about', translatedPath: '/sobre' },
       ])
     })
+  })
+})
+
+// The setup of the README: `fallbackLang` only, nobody has called `translate.use()` yet.
+describe('an app that has not picked a language', () => {
+  const settle = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms))
+  const translations: Record<string, TranslationObject> = {
+    en: { routes: { about: { root: 'about-us', params: { name: 'title' } } } },
+    es: { routes: { about: { root: 'sobre', params: { name: 'nombre' } } } },
+  }
+  class SlowLoader implements TranslateLoader {
+    getTranslation(lang: string) {
+      return of(translations[lang]).pipe(delay(lang === 'es' ? 40 : 0))
+    }
+  }
+
+  const setup = (...features: NgxTranslateRoutesFeature[]) => {
+    localStorage.clear()
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([
+          { path: '', component: PageComponent },
+          { path: 'about', component: PageComponent },
+        ]),
+        provideTranslateService({
+          fallbackLang: 'en',
+          loader: provideTranslateLoader(SlowLoader),
+        }),
+        provideNgxTranslateRoutes(
+          { availableLanguages: ['en', 'es'] },
+          ...features,
+        ),
+      ],
+    })
+    return {
+      router: TestBed.inject(Router),
+      location: TestBed.inject(Location),
+      translate: TestBed.inject(TranslateService),
+    }
+  }
+  afterEach(() => localStorage.clear())
+
+  it('puts the fallback language in the path when the default is included', async () => {
+    const { router, location, translate } = setup(
+      withLanguageInPath({ includeDefault: true }),
+    )
+    await router.navigateByUrl('/about')
+    await settle()
+
+    expect(translate.getCurrentLang()).toBeNull()
+    expect(location.path()).toBe('/en/about-us')
+  })
+
+  it('leaves the fallback language out of the path by default', async () => {
+    const { router, location } = setup(withLanguageInPath())
+    await router.navigateByUrl('/about')
+    await settle()
+
+    expect(location.path()).toBe('/about-us')
+  })
+
+  it('does not translate the query params, as with any default language', async () => {
+    const { router, location } = setup(withQueryParamsTranslation())
+    await router.navigateByUrl('/about?name=1')
+    await settle()
+
+    expect(location.path()).toBe('/about-us?name=1')
+  })
+
+  it('follows the language picked later, even if it is slow to load', async () => {
+    const { router, location, translate } = setup(
+      withLanguageInPath({ includeDefault: true }),
+    )
+    await router.navigateByUrl('/about')
+    await settle()
+    translate.use('es')
+    await settle(100)
+
+    expect(translate.getCurrentLang()).toBe('es')
+    expect(location.path()).toBe('/es/sobre')
+  })
+
+  it('uses the language picked while the app boots, not the fallback', async () => {
+    const { router, location, translate } = setup(
+      withLanguageInPath({ includeDefault: true }),
+    )
+    translate.use('es')
+    await router.navigateByUrl('/about')
+    await settle(100)
+
+    expect(translate.getCurrentLang()).toBe('es')
+    expect(location.path()).toBe('/es/sobre')
   })
 })
