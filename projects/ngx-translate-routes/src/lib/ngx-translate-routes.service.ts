@@ -68,7 +68,13 @@ export class NgxTranslateRoutesService {
       )
       .subscribe(() => {
         this.helperService.clearTranslationCache()
-        this.handleLanguageChange()
+        this.handleLanguageChange().catch((error: unknown) => {
+          if (this.config.onError) {
+            this.config.onError(error)
+          } else {
+            console.error('Error handling the language change:', error)
+          }
+        })
       })
   }
 
