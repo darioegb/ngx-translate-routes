@@ -293,6 +293,14 @@ inject(NgxTranslateRoutesService).languageChange$.subscribe(() => {
 })
 ```
 
+### Links to other languages
+
+`translateUrl()` gives the URL of a route in another language, without changing the current one, for example for the links of a language selector:
+
+```typescript
+inject(NgxTranslateRoutesService).translateUrl('/about', 'es') // Promise<'/es/sobreNosotros'>
+```
+
 ### Customizing cache strategy
 
 The translated URL history is kept in `localStorage`. Use `withCookieCache` to keep it in cookies, with an optional expiration:

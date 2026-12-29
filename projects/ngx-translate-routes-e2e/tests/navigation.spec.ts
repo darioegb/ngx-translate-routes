@@ -116,6 +116,17 @@ test('translates the current URL when the language changes', async ({
   await expect(page).toHaveTitle('Equipo 42')
 })
 
+test('links to the current page in another language', async ({ page }) => {
+  await page.goto(encodeURI('/es/compañía/42?tab=1#top'))
+  await expectPage(page, 'team 42', '/es/compañía/42?tab=1#top')
+  const english = page.getByTestId('english')
+  await expect(english).toHaveAttribute('href', '/en/company/42?tab=1#top')
+
+  await english.click()
+  await expectPage(page, 'team 42', '/en/company/42?tab=1#top')
+  await expect(page).toHaveTitle('Team 42')
+})
+
 test('goes back and forward through translated URLs', async ({ page }) => {
   await page.goto('/es/inicio')
   await expectPage(page, 'home', '/es/inicio')

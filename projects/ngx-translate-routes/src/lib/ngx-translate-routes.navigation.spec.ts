@@ -207,6 +207,69 @@ describe('navigation with the real router', () => {
     })
   })
 
+  describe('translateUrl()', () => {
+    const translateUrl = (url: string, lang: string) =>
+      TestBed.inject(NgxTranslateRoutesService).translateUrl(url, lang)
+
+    it('translates a route without changing anything', async () => {
+      await setup()
+      await go('/about')
+
+      expect(await translateUrl('/about?a=1#top', 'en')).toBe(
+        '/about-us?a=1#top',
+      )
+      expect(await translateUrl('/users/about/edit', 'es')).toBe(
+        '/usuarios/about/editar',
+      )
+      expect(await translateUrl('/team/42', 'es')).toBe(
+        '/compa%C3%B1%C3%ADa/42',
+      )
+      expect(location.path()).toBe('/sobre')
+      expect(TestBed.inject(TranslateService).getCurrentLang()).toBe('es')
+    })
+
+    it('accepts a URL that is already translated', async () => {
+      await setup()
+
+      expect(await translateUrl('/es/sobre?a=1', 'en')).toBe('/about-us?a=1')
+    })
+
+    it('gives what navigating writes, lazy routes included', async () => {
+      await setup()
+      router.resetConfig([
+        {
+          path: 'users',
+          loadChildren: async () => [
+            { path: ':id/edit', component: PageComponent },
+          ],
+        },
+      ])
+      await go('/users/about/edit')
+
+      expect(await translateUrl(router.url, 'es')).toBe(location.path())
+    })
+
+    it('leaves a route that skips translation as it is', async () => {
+      await setup()
+      router.resetConfig([
+        {
+          path: 'about',
+          component: PageComponent,
+          data: { skipTranslation: true },
+        },
+        { path: '', component: PageComponent },
+      ])
+
+      expect(await translateUrl('/about?a=1', 'es')).toBe('/about?a=1')
+    })
+
+    it('rejects a language the app does not have', async () => {
+      await setup()
+
+      await expect(translateUrl('/about', 'de')).rejects.toThrow('"de"')
+    })
+  })
+
   describe('param values', () => {
     const cases = [
       ['/users/about', '/usuarios/about'],
@@ -424,6 +487,22 @@ describe('an app that has not picked a language', () => {
     await settle()
 
     expect(location.path()).toBe('/about-us?name=1')
+  })
+
+  it('translates a URL to a language it still has to load', async () => {
+    const { router, translate } = setup(
+      withLanguageInPath({ includeDefault: true }),
+      withQueryParamsTranslation(),
+    )
+    await router.navigateByUrl('/about')
+    await settle()
+    const service = TestBed.inject(NgxTranslateRoutesService)
+
+    expect(await service.translateUrl('/about?name=1', 'es')).toBe(
+      '/es/sobre?nombre=1',
+    )
+    expect(await service.translateUrl('/', 'es')).toBe('/es')
+    expect(translate.getCurrentLang()).toBeNull()
   })
 
   it('follows the language picked later, even if it is slow to load', async () => {

@@ -15,14 +15,14 @@ export function decodeSegment(segment: string): string {
 }
 
 /**
- * Tells which segments of a path are values of route params, going by the route config.
- * `null` when no route matches. The children of a lazy route are not known here, so for
- * one only its own segments are told.
+ * Finds the route a path belongs to, going by the route config, and tells which of its
+ * segments are values of route params. `null` when no route matches. The children of a
+ * lazy route are not known here, so for one only its own segments are told.
  */
-export function findParamSegments(
+export function matchRoute(
   routes: Route[],
   segments: string[],
-): boolean[] | null {
+): { route: Route; params: boolean[] } | null {
   for (const route of routes) {
     if (route.path === undefined || route.path === '**') continue
 
@@ -37,10 +37,12 @@ export function findParamSegments(
 
     const params = pattern.map((part) => part.startsWith(':'))
     const rest = segments.slice(pattern.length)
-    if (!rest.length || route.loadChildren) return params
+    if (!rest.length || route.loadChildren) return { route, params }
 
-    const inChildren = findParamSegments(route.children ?? [], rest)
-    if (inChildren) return [...params, ...inChildren]
+    const child = matchRoute(route.children ?? [], rest)
+    if (child) {
+      return { route: child.route, params: [...params, ...child.params] }
+    }
   }
   return null
 }

@@ -1,13 +1,13 @@
 import { Injectable, inject, DOCUMENT } from '@angular/core'
 import { TranslateService } from '@ngx-translate/core'
-import { ActivatedRoute, Params, Router } from '@angular/router'
+import { ActivatedRoute, Params, Router, UrlTree } from '@angular/router'
 import { Location } from '@angular/common'
 import { firstValueFrom } from 'rxjs'
 import { RoutePath } from './ngx-translate-routes.interfaces'
 import { NGX_TRANSLATE_ROUTES_CONFIG } from './ngx-translate-routes.token'
 import { lastRouteKey } from './ngx-translate-routes.constants'
 import { NgxTranslateRoutesStateService } from './ngx-translate-routes-state.service'
-import { decodeSegment, findParamSegments } from './ngx-translate-routes.utils'
+import { decodeSegment, matchRoute } from './ngx-translate-routes.utils'
 
 @Injectable({
   providedIn: 'root',
@@ -323,7 +323,7 @@ export class NgxTranslateRoutesHelperService {
   /** A param value can read like a translation, it goes back to what the URL says. */
   private keepParamValues(originalPath: string, segments: string[]): string {
     const original = originalPath.split('/')
-    const isParam = findParamSegments(this.router.config, original)
+    const isParam = matchRoute(this.router.config, original)?.params
     return original
       .map((segment, i) => (isParam?.[i] ? segments[i] : segment))
       .join('/')
@@ -396,67 +396,26 @@ export class NgxTranslateRoutesHelperService {
     /* istanbul ignore next */
     if (!subPaths?.length) return null
 
-    const { routeTranslationStrategy, routesUsingStrategy } = this.config
     const queryParams = urlTree?.queryParams ?? {}
     const fragment = urlTree?.fragment ?? undefined
-    const needsQueryTranslation = this.shouldTranslateQueryParams(queryParams)
 
-    const paramPositions = this.currentParamPositions()
-
-    const translatedPaths = await Promise.all(
-      subPaths.map(async (subPath, index) => {
-        // The value of a param is data, not part of the route.
-        if (paramPositions.has(index)) return subPath
-
-        /* istanbul ignore next */
-        if (
-          routeTranslationStrategy &&
-          routesUsingStrategy?.includes(subPath)
-        ) {
-          return routeTranslationStrategy(subPath)
-        }
-        const pathKey = needsQueryTranslation
-          ? `${subPath}.${this.config.routeSuffixesWithQueryParams?.route}`
-          : subPath
-        const translated = await this.getTranslatedPath(pathKey)
-        // Read after the line above, which waits for the language to be loaded.
-        const nested =
-          index === 1
-            ? this.nestedTranslation(this.currentLang, subPaths[0], subPath)
-            : undefined
-        return nested ?? translated
-      }),
+    const translated = await this.translateSegments(
+      subPaths,
+      queryParams,
+      this.currentLang,
+      this.currentParamPositions(),
+      (key) => this.getTranslatedPath(key),
     )
-
-    let routeUrl = translatedPaths.reduce((acc, translatedPath, index) => {
-      const segment =
-        typeof translatedPath === 'string'
-          ? translatedPath
-          : (translatedPath['root'] ?? subPaths[index])
-      const originalSegment = subPaths[index]
-      const routePrefix = this.config.routePrefix
-      const finalSegment =
-        routePrefix && segment.startsWith(routePrefix)
-          ? originalSegment
-          : segment
-      /* istanbul ignore next */
-      return originalSegment.length > 0 ? `${acc}/${finalSegment}` : acc
-    }, '')
+    const translatedQueryParams = translated.queryParams
+    let { routeUrl } = translated
 
     if (
       this.currentLang &&
-      this.shouldAddLanguageToPath() &&
+      this.shouldAddLanguageToPath(this.currentLang) &&
       !this.splitLanguage(this.router.url).language
     ) {
       routeUrl = `/${this.currentLang}${routeUrl}`
     }
-
-    const translatedQueryParams = needsQueryTranslation
-      ? await this.translateQueryParams(
-          queryParams,
-          subPaths[subPaths.length - 1],
-        )
-      : queryParams
 
     const originalPath = this.router
       .createUrlTree([], { queryParams: urlTree.queryParams, fragment })
@@ -477,6 +436,155 @@ export class NgxTranslateRoutesHelperService {
     }
   }
 
+  /**
+   * The URL the library would write for a route of the app in another language, without
+   * changing the current one.
+   */
+  async translateUrl(url: string, lang: string): Promise<string> {
+    if (!this.getAvailableLanguages().includes(lang)) {
+      throw new Error(
+        `ngx-translate-routes: "${lang}" is not one of the available languages.`,
+      )
+    }
+    await this.loadMissingTranslations(
+      [lang, this.fallbackLang].filter((l): l is string => !!l),
+    )
+
+    const path = url.split(/[?#]/)[0]
+    // The URL can already be a translated one, such as `location.path()`.
+    const resolved = await this.resolveDirectUrl(path)
+    const original = resolved?.originalPath ?? this.splitLanguage(path).rest
+    const urlTree = this.router.parseUrl(
+      `/${original.replace(/^\//, '')}${url.slice(path.length)}`,
+    )
+    const segments = this.primarySegments(urlTree)
+    const { queryParams } = urlTree
+    const fragment = urlTree.fragment ?? undefined
+
+    // The current page is known in full, lazy routes included. Others go by the config.
+    const isCurrent =
+      segments.join('/') ===
+      this.primarySegments(this.router.parseUrl(this.router.url)).join('/')
+    const match = matchRoute(this.router.config, segments)
+    const route =
+      match?.route ?? this.router.config.find(({ path }) => path === '**')
+    const isSkipped = isCurrent
+      ? this.isTranslationSkipped()
+      : route?.data?.['skipTranslation'] === true
+
+    if (isSkipped) {
+      return this.router
+        .createUrlTree([`/${segments.join('/')}`], { queryParams, fragment })
+        .toString()
+    }
+
+    const paramPositions = isCurrent
+      ? this.currentParamPositions()
+      : new Set(match?.params.flatMap((isParam, i) => (isParam ? [i] : [])))
+    const translated = await this.translateSegments(
+      segments,
+      queryParams,
+      lang,
+      paramPositions,
+      async (key) => this.lookUpTranslation(lang, key),
+    )
+    const prefix = this.shouldAddLanguageToPath(lang) ? `/${lang}` : ''
+
+    return this.router
+      .createUrlTree([`${prefix}${translated.routeUrl}` || '/'], {
+        queryParams: translated.queryParams,
+        fragment,
+      })
+      .toString()
+  }
+
+  private primarySegments(urlTree: UrlTree): string[] {
+    return (
+      urlTree.root.children['primary']?.segments.map(({ path }) => path) ?? []
+    )
+  }
+
+  /** `translate.get()` for a route key, in a language that may not be the current one. */
+  private lookUpTranslation(lang: string, key: string): string {
+    for (const language of [lang, ...this.translate.getFallbackLangs()]) {
+      let value: unknown = this.getRouteTranslations(
+        language,
+        this.config.routePrefix,
+      )
+      for (const part of key.split('.')) {
+        value = (value as Record<string, unknown> | undefined)?.[part]
+      }
+      if (value !== undefined) return value as string
+    }
+    return `${this._computedConfig.routePrefixDot}${key}`
+  }
+
+  /** Translates the path, without the language prefix, and the query param names. */
+  private async translateSegments(
+    subPaths: string[],
+    queryParams: Params,
+    lang: string | null,
+    paramPositions: Set<number>,
+    translateKey: (key: string) => Promise<string>,
+  ): Promise<{ routeUrl: string; queryParams: Params }> {
+    const { routeTranslationStrategy, routesUsingStrategy } = this.config
+    const needsQueryTranslation = this.shouldTranslateQueryParams(
+      queryParams,
+      lang,
+    )
+
+    const translatedPaths = await Promise.all(
+      subPaths.map(async (subPath, index) => {
+        // The value of a param is data, not part of the route.
+        if (paramPositions.has(index)) return subPath
+
+        /* istanbul ignore next */
+        if (
+          routeTranslationStrategy &&
+          routesUsingStrategy?.includes(subPath)
+        ) {
+          return routeTranslationStrategy(subPath)
+        }
+        const pathKey = needsQueryTranslation
+          ? `${subPath}.${this.config.routeSuffixesWithQueryParams?.route}`
+          : subPath
+        const translated = await translateKey(pathKey)
+        // Read after the line above, which waits for the language to be loaded.
+        const nested =
+          index === 1
+            ? this.nestedTranslation(lang, subPaths[0], subPath)
+            : undefined
+        return nested ?? translated
+      }),
+    )
+
+    const routeUrl = translatedPaths.reduce((acc, translatedPath, index) => {
+      const segment =
+        typeof translatedPath === 'string'
+          ? translatedPath
+          : (translatedPath['root'] ?? subPaths[index])
+      const originalSegment = subPaths[index]
+      const routePrefix = this.config.routePrefix
+      const finalSegment =
+        routePrefix && segment.startsWith(routePrefix)
+          ? originalSegment
+          : segment
+      /* istanbul ignore next */
+      return originalSegment.length > 0 ? `${acc}/${finalSegment}` : acc
+    }, '')
+
+    return {
+      routeUrl,
+      queryParams: needsQueryTranslation
+        ? await this.translateQueryParams(
+            queryParams,
+            subPaths[subPaths.length - 1],
+            translateKey,
+          )
+        : queryParams,
+    }
+  }
+
   /** The translation a route gives its own child: `routes.users.profile`. */
   private nestedTranslation(
     lang: string | null,
@@ -492,20 +600,24 @@ export class NgxTranslateRoutesHelperService {
     return typeof value === 'string' ? value : undefined
   }
 
-  private shouldTranslateQueryParams(queryParams: Params): boolean {
+  private shouldTranslateQueryParams(
+    queryParams: Params,
+    lang: string | null = this.currentLang,
+  ): boolean {
     return (
       Object.keys(queryParams).length > 0 &&
       this.config.enableQueryParamsTranslate === true &&
-      this.currentLang !== this.fallbackLang
+      lang !== this.fallbackLang
     )
   }
 
-  private shouldAddLanguageToPath(): boolean {
+  private shouldAddLanguageToPath(
+    lang: string | null = this.currentLang,
+  ): boolean {
     const { enableLanguageInPath, includeDefaultLanguageInPath } = this.config
     return (
       enableLanguageInPath === true &&
-      (this.currentLang !== this.fallbackLang ||
-        includeDefaultLanguageInPath === true)
+      (lang !== this.fallbackLang || includeDefaultLanguageInPath === true)
     )
   }
 
@@ -528,6 +640,7 @@ export class NgxTranslateRoutesHelperService {
   private async translateQueryParams(
     queryParams: Params,
     path: string,
+    translateKey: (key: string) => Promise<string>,
   ): Promise<Params> {
     const paramsSuffix = this.config.routeSuffixesWithQueryParams?.params
     /* istanbul ignore next */
@@ -538,7 +651,7 @@ export class NgxTranslateRoutesHelperService {
 
     await Promise.all(
       keys.map(async (key) => {
-        const translatedKey = await this.getTranslatedPath(
+        const translatedKey = await translateKey(
           `${path}.${paramsSuffix}.${key}`,
         )
         translatedQueryParams[translatedKey] = queryParams[key]

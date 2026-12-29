@@ -1,6 +1,14 @@
 import { Component, inject } from '@angular/core'
-import { Router, RouterLink, RouterOutlet } from '@angular/router'
+import { toSignal } from '@angular/core/rxjs-interop'
+import {
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterOutlet,
+} from '@angular/router'
 import { TranslateService } from '@ngx-translate/core'
+import { filter, switchMap } from 'rxjs'
+import { NgxTranslateRoutesService } from 'projects/ngx-translate-routes/src/public-api'
 
 @Component({
   selector: 'app-root',
@@ -21,6 +29,7 @@ import { TranslateService } from '@ngx-translate/core'
       <button (click)="use('en')">en</button>
       <button (click)="use('es')">es</button>
       <button (click)="visitMany()">visit many</button>
+      <a data-testid="english" [href]="english()">in English</a>
     </nav>
     <router-outlet />
     <div style="height: 3000px"></div>
@@ -29,6 +38,15 @@ import { TranslateService } from '@ngx-translate/core'
 export class AppComponent {
   private readonly translate = inject(TranslateService)
   private readonly router = inject(Router)
+  private readonly translateRoutes = inject(NgxTranslateRoutesService)
+
+  /** A real link to the current page in English. */
+  protected readonly english = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      switchMap(() => this.translateRoutes.translateUrl(this.router.url, 'en')),
+    ),
+  )
 
   protected use(lang: string): void {
     this.translate.use(lang)
