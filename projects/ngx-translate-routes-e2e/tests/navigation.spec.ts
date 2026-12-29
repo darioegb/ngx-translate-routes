@@ -45,6 +45,15 @@ test.describe('translated URLs opened directly', () => {
     ['/en/company/42', 'team 42', '/en/company/42', 'Team 42'],
     ['/team/42', 'team 42', '/en/company/42', 'Team 42'],
     ['/es/usuarios/perfil/1', 'member 1', '/es/usuarios/perfil/1', 'Miembro 1'],
+    // Param values that read like a translation stay as they are, in lazy routes too.
+    ['/es/compañía/home', 'team home', '/es/compañía/home', 'Equipo home'],
+    ['/team/home', 'team home', '/en/company/home', 'Team home'],
+    [
+      '/es/usuarios/perfil/home',
+      'member home',
+      '/es/usuarios/perfil/home',
+      'Miembro home',
+    ],
     ['/nothing-here', 'not found', '/nothing-here', 'Not found'],
   ]
   for (const [url, content, finalUrl, title] of cases) {

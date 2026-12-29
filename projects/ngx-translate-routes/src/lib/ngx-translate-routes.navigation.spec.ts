@@ -63,6 +63,7 @@ describe('navigation with the real router', () => {
       'users',
       'users/:id',
       'users/:id/edit',
+      'store/cart',
       'store/:id',
     ].map((path) => ({ path, component: PageComponent }))
 
@@ -104,6 +105,10 @@ describe('navigation with the real router', () => {
       ['/usuarios/42?tab=1#top', 'users/42', 'es'],
       ['/tienda/42', 'store/42', 'es'],
       ['/tienda/carrito', 'store/cart', 'es'],
+      // The value of a param can read like a translation.
+      ['/usuarios/sobre', 'users/sobre', 'es'],
+      ['/usuarios/sobre/editar', 'users/sobre/edit', 'es'],
+      ['/tienda/sobre', 'store/sobre', 'es'],
       ['/tienda/carrito/7/editar', 'store/cart/7/edit', 'es'],
       ['/es/usuarios/42', 'users/42', 'es'],
       ['/compa%C3%B1%C3%ADa', 'team', 'es'],
@@ -170,6 +175,40 @@ describe('navigation with the real router', () => {
       expect(router.routerState.snapshot.root.firstChild?.params).toEqual({
         id: '42',
       })
+    })
+  })
+
+  describe('param values', () => {
+    const cases = [
+      ['/users/about', '/usuarios/about'],
+      ['/users/about/edit', '/usuarios/about/editar'],
+      ['/store/about', '/tienda/about'],
+    ]
+    for (const [url, translated] of cases) {
+      it(`are not translated in ${url}`, async () => {
+        await setup()
+        await go(url)
+
+        expect(location.path()).toBe(translated)
+      })
+    }
+
+    it('are not translated in a lazy or nested route', async () => {
+      await setup()
+      router.resetConfig([
+        {
+          path: 'users',
+          loadChildren: async () => [
+            {
+              path: '',
+              children: [{ path: ':id/edit', component: PageComponent }],
+            },
+          ],
+        },
+      ])
+      await go('/users/about/edit')
+
+      expect(location.path()).toBe('/usuarios/about/editar')
     })
   })
 

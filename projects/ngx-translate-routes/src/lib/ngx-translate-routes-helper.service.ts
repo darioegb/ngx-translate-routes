@@ -7,7 +7,7 @@ import { RoutePath } from './ngx-translate-routes.interfaces'
 import { NGX_TRANSLATE_ROUTES_CONFIG } from './ngx-translate-routes.token'
 import { lastRouteKey } from './ngx-translate-routes.constants'
 import { NgxTranslateRoutesStateService } from './ngx-translate-routes-state.service'
-import { decodeSegment } from './ngx-translate-routes.utils'
+import { decodeSegment, findParamSegments } from './ngx-translate-routes.utils'
 
 @Injectable({
   providedIn: 'root',
@@ -309,7 +309,42 @@ export class NgxTranslateRoutesHelperService {
       this.getRouteTranslations(language, routePrefix) ?? {},
       this.parseUrlSegments(url),
     )
-    return match && { originalPath: match.originalPath, language }
+    if (!match) return null
+
+    return {
+      originalPath: this.keepParamValues(
+        match.originalPath,
+        this.parseUrlSegments(url),
+      ),
+      language,
+    }
+  }
+
+  /** A param value can read like a translation, it goes back to what the URL says. */
+  private keepParamValues(originalPath: string, segments: string[]): string {
+    const original = originalPath.split('/')
+    const isParam = findParamSegments(this.router.config, original)
+    return original
+      .map((segment, i) => (isParam?.[i] ? segments[i] : segment))
+      .join('/')
+  }
+
+  /** Positions of the current URL that are values of route params. */
+  private currentParamPositions(): Set<number> {
+    const positions = new Set<number>()
+    let route = this.router.routerState?.snapshot.root
+    let offset = 0
+
+    while (route) {
+      const pattern = route.routeConfig?.path?.split('/') ?? []
+      const length = route.url?.length ?? 0
+      for (let i = 0; i < length; i++) {
+        if (pattern[i]?.startsWith(':')) positions.add(offset + i)
+      }
+      offset += length
+      route = route.children.find((child) => child.outlet === 'primary')!
+    }
+    return positions
   }
 
   async translateRoute(): Promise<void> {
@@ -366,8 +401,13 @@ export class NgxTranslateRoutesHelperService {
     const fragment = urlTree?.fragment ?? undefined
     const needsQueryTranslation = this.shouldTranslateQueryParams(queryParams)
 
+    const paramPositions = this.currentParamPositions()
+
     const translatedPaths = await Promise.all(
-      subPaths.map(async (subPath) => {
+      subPaths.map(async (subPath, index) => {
+        // The value of a param is data, not part of the route.
+        if (paramPositions.has(index)) return subPath
+
         /* istanbul ignore next */
         if (
           routeTranslationStrategy &&
