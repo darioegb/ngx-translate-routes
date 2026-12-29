@@ -1,0 +1,190 @@
+import { Page, expect, test as base } from '@playwright/test'
+
+const STORAGE_KEY = 'lastLocationPath'
+
+// Every test also fails on anything the app logs as an error, hydration problems included.
+const test = base.extend<{ failOnErrors: void }>({
+  failOnErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text())
+      })
+      await use()
+      expect(errors).toEqual([])
+    },
+    { auto: true },
+  ],
+})
+
+const expectPage = async (page: Page, text: string, url: string) => {
+  await expect(page.getByTestId('page')).toHaveText(text)
+  await expect
+    .poll(() => {
+      const { pathname, search, hash } = new URL(page.url())
+      return decodeURI(pathname + search + hash)
+    })
+    .toBe(url)
+}
+const link = (page: Page, name: string) =>
+  page.getByRole('link', { name, exact: true })
+const historyState = (page: Page) => page.evaluate(() => history.state)
+
+test.describe('translated URLs opened directly', () => {
+  const cases = [
+    ['/es/inicio', 'home', '/es/inicio', 'Inicio'],
+    ['/es/compañía/42', 'team 42', '/es/compañía/42', 'Equipo 42'],
+    [
+      '/es/compañía/42?tab=1#top',
+      'team 42',
+      '/es/compañía/42?tab=1#top',
+      'Equipo 42',
+    ],
+    ['/compañía/42', 'team 42', '/es/compañía/42', 'Equipo 42'],
+    ['/en/company/42', 'team 42', '/en/company/42', 'Team 42'],
+    ['/team/42', 'team 42', '/en/company/42', 'Team 42'],
+    ['/es/usuarios/perfil/1', 'member 1', '/es/usuarios/perfil/1', 'Miembro 1'],
+    ['/nothing-here', 'not found', '/nothing-here', 'Not found'],
+  ]
+  for (const [url, content, finalUrl, title] of cases) {
+    test(url, async ({ page }) => {
+      await page.goto(encodeURI(url))
+
+      await expectPage(page, content, finalUrl)
+      await expect(page).toHaveTitle(title)
+    })
+  }
+})
+
+test('the server renders the page of a translated URL', async ({ request }, {
+  project,
+}) => {
+  test.skip(project.name !== 'ssr', 'there is no server render')
+
+  const response = await request.get(encodeURI('/es/compañía/42'), {
+    maxRedirects: 0,
+  })
+
+  expect(response.status()).toBe(200)
+  const html = await response.text()
+  expect(html).toContain('<title>Equipo 42</title>')
+  expect(html).toContain('team 42</h1>')
+})
+
+test('keeps the query, fragment and state of a link', async ({ page }) => {
+  await page.goto('/es/inicio')
+  await expectPage(page, 'home', '/es/inicio')
+  await link(page, 'team 42').click()
+
+  await expectPage(page, 'team 42', '/es/compañía/42?tab=1#top')
+  await expect(page.getByTestId('state')).toHaveText('{"from":"list"}')
+  expect(await historyState(page)).toMatchObject({
+    from: 'list',
+    navigationId: expect.any(Number),
+  })
+
+  await page.reload()
+  await expectPage(page, 'team 42', '/es/compañía/42?tab=1#top')
+  await expect(page.getByTestId('state')).toHaveText('{"from":"list"}')
+})
+
+test('translates the current URL when the language changes', async ({
+  page,
+}) => {
+  await page.goto('/es/inicio')
+  await expectPage(page, 'home', '/es/inicio')
+  await link(page, 'team 42').click()
+  await expectPage(page, 'team 42', '/es/compañía/42?tab=1#top')
+
+  await page.getByRole('button', { name: 'en', exact: true }).click()
+  await expectPage(page, 'team 42', '/en/company/42?tab=1#top')
+  await expect(page).toHaveTitle('Team 42')
+  expect(await historyState(page)).toMatchObject({ from: 'list' })
+
+  await page.getByRole('button', { name: 'es', exact: true }).click()
+  await expectPage(page, 'team 42', '/es/compañía/42?tab=1#top')
+  await expect(page).toHaveTitle('Equipo 42')
+})
+
+test('goes back and forward through translated URLs', async ({ page }) => {
+  await page.goto('/es/inicio')
+  await expectPage(page, 'home', '/es/inicio')
+  await link(page, 'team 42').click()
+  await expectPage(page, 'team 42', '/es/compañía/42?tab=1#top')
+  await link(page, 'team 7').click()
+  await expectPage(page, 'team 7', '/es/compañía/7')
+  await link(page, 'member 1').click()
+  await expectPage(page, 'member 1', '/es/usuarios/perfil/1')
+  await link(page, 'plain').click()
+  await expectPage(page, 'plain', '/plain')
+
+  await page.goBack()
+  await expectPage(page, 'member 1', '/es/usuarios/perfil/1')
+  await page.goBack()
+  await expectPage(page, 'team 7', '/es/compañía/7')
+  await page.goBack()
+  await expectPage(page, 'team 42', '/es/compañía/42?tab=1#top')
+  await page.goBack()
+  await expectPage(page, 'home', '/es/inicio')
+  await page.goForward()
+  await expectPage(page, 'team 42', '/es/compañía/42?tab=1#top')
+  await expect(page.getByTestId('state')).toHaveText('{"from":"list"}')
+})
+
+test('restores the scroll position when going back', async ({ page }) => {
+  await page.goto('/es/inicio')
+  await expectPage(page, 'home', '/es/inicio')
+  await link(page, 'team 7').click()
+  await expectPage(page, 'team 7', '/es/compañía/7')
+  // The router scrolls a new page to the top a frame after the navigation, let it go first.
+  await page.evaluate(async () => {
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => setTimeout(resolve)),
+    )
+    scrollTo(0, 900)
+  })
+  await link(page, 'member 1').click()
+  await expectPage(page, 'member 1', '/es/usuarios/perfil/1')
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+
+  await page.goBack()
+  await expectPage(page, 'team 7', '/es/compañía/7')
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(900)
+})
+
+for (const storage of ['localStorage', 'cookies']) {
+  test(`keeps the latest history in ${storage}`, async ({ page, context }) => {
+    if (storage === 'cookies') {
+      await page.addInitScript(() =>
+        Object.assign(globalThis, { E2E_COOKIES: true }),
+      )
+    }
+    await page.goto('/es/inicio')
+    await expectPage(page, 'home', '/es/inicio')
+    await page.getByRole('button', { name: 'visit many' }).click()
+    await expectPage(page, 'team 1249', '/es/compañía/1249')
+
+    const cookie = (await context.cookies()).find(
+      ({ name }) => name === STORAGE_KEY,
+    )
+    const inLocalStorage = await page.evaluate(
+      (key) => localStorage.getItem(key),
+      STORAGE_KEY,
+    )
+    const stored =
+      storage === 'cookies'
+        ? decodeURIComponent(cookie?.value ?? '[]')
+        : (inLocalStorage ?? '[]')
+    const entries: { originalPath: string }[] = JSON.parse(stored)
+
+    expect(entries.at(-1)?.originalPath).toBe('/team/1249')
+    expect(entries.length).toBeGreaterThan(10)
+    expect(entries.length).toBeLessThanOrEqual(200)
+    expect(!!cookie).toBe(storage === 'cookies')
+
+    // The mapping is what takes the browser back to the right page.
+    await page.goBack()
+    await expectPage(page, 'team 1248', '/es/compañía/1248')
+  })
+}
