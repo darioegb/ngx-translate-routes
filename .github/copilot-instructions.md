@@ -1,9 +1,10 @@
 # Copilot instructions for ngx-translate-routes
 
-This is an Angular 22 workspace (library peer floor: Angular >= 21, `@ngx-translate/core` >= 18) built with pnpm. Two projects:
+This is an Angular 22 workspace (library peer floor: Angular >= 21, `@ngx-translate/core` >= 18) built with pnpm. Three projects:
 
 - `projects/ngx-translate-routes/` — the published library. Two entry points: the root (`ngx-translate-routes`) and a secondary one at `ssr/` (`ngx-translate-routes/ssr`) for the SSR-only `withSsr()` feature.
 - `projects/ngx-translate-routes-showcase/` — the single demo app (standalone components). Not published. It builds in two modes from the same code: SSR by default (`provideNgxTranslateRoutes(config, ...features, withSsr())`), and client-only with the `client` configuration (the same call without `withSsr()`), which swaps `src/app/rendering.providers.ts` for `rendering.providers.client.ts` via `fileReplacements`. Keep mode-specific providers in those two files only; everything else is shared. The docs live demo is the `client` build.
+- `projects/ngx-translate-routes-e2e/` — a minimal app used only by the Playwright tests in its `tests/` folder, built in the same two modes. Add routes needed by a test here, not in the showcase (the docs and StackBlitz are generated from it).
 
 ## Architecture
 
@@ -18,6 +19,7 @@ This is an Angular 22 workspace (library peer floor: Angular >= 21, `@ngx-transl
 ## Testing
 
 - Tests run on Vitest via `@angular/build:unit-test`, not Karma — `pnpm test:prod` runs the library's suite (`projects/ngx-translate-routes`, including `ssr/**/*.spec.ts`) with coverage.
+- `pnpm build:e2e && pnpm test:e2e` runs the browser tests against the SSR and client-only builds. CI runs them in `test_e2e`, and a release needs them to pass.
 - `pnpm lint` lints the library; `pnpm lint:showcase` and `pnpm test:showcase` lint and test the demo app.
 
 ## Conventions
