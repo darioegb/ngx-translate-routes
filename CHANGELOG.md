@@ -1,3 +1,12 @@
+## <small>4.0.1 (2026-12-29)</small>
+
+* Merge pull request #95 from darioegb/fix/v4.0.1 ([cb47e8b](https://github.com/darioegb/ngx-translate-routes/commit/cb47e8b)), closes [#95](https://github.com/darioegb/ngx-translate-routes/issues/95)
+* fix: keep the fragment and history state when translating the URL ([b1864b5](https://github.com/darioegb/ngx-translate-routes/commit/b1864b5))
+* fix: keep the params of translated URLs opened directly ([59034b8](https://github.com/darioegb/ngx-translate-routes/commit/59034b8))
+* fix: limit the stored history so it fits in a cookie ([a56ca64](https://github.com/darioegb/ngx-translate-routes/commit/a56ca64))
+* fix: resolve translated URLs with accents ([9140622](https://github.com/darioegb/ngx-translate-routes/commit/9140622))
+* test: cover navigation with the real router ([0d933d9](https://github.com/darioegb/ngx-translate-routes/commit/0d933d9))
+
 ## 4.0.0 (2026-12-16)
 
 * feat!: configure through withX() features and translate titles with TitleStrategy ([da48425](https://github.com/darioegb/ngx-translate-routes/commit/da48425))
