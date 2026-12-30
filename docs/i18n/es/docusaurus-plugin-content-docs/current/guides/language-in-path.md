@@ -41,7 +41,9 @@ Un enlace compartido o una pestaña nueva, como `/es/sobreNosotros`, se resuelve
 
 ## Links a otros idiomas
 
-_Desde la 4.1.0_
+:::info
+`translateUrl()` está disponible desde **v4.1.0**.
+:::
 
 `translateUrl()` devuelve la URL de una ruta en otro idioma, sin cambiar el actual. Sirve para un selector de idioma con links reales:
 
@@ -58,7 +60,9 @@ Los hijos de una ruta lazy solo se conocen para la página actual. En otras URLs
 
 ## Rutas hijas
 
-_Desde la 4.1.0_
+:::info
+Las traducciones anidadas se usan en la URL desde **v4.1.0**.
+:::
 
 La traducción anidada se usa para el hijo de esa ruta: con estas claves, `/users/profile/1` se escribe `/usuarios/perfil/1`.
 
