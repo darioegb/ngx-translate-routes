@@ -41,6 +41,8 @@ A shared link or a new tab, such as `/es/sobreNosotros`, is resolved from the lo
 
 ## Links to other languages
 
+_Since 4.1.0_
+
 `translateUrl()` gives the URL of a route in another language, without changing the current one. Use it for a language selector made of real links:
 
 ```typescript
@@ -55,6 +57,8 @@ It keeps the query string and the fragment, and also accepts a URL that is alrea
 The children of a lazy route are only known for the current page. For other lazy URLs, a param value that matches a translation key is translated.
 
 ## Child routes
+
+_Since 4.1.0_
 
 A nested translation is used for the child of that route: with the keys below, `/users/profile/1` is written as `/usuarios/perfil/1`.
 

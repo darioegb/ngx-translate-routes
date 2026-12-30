@@ -6,6 +6,8 @@ sidebar_position: 3
 
 # SEO Links
 
+_Since 4.2.0_
+
 `withSeoLinks()` keeps the `canonical` and `hreflang` links of the current page in the `<head>`, so search engines know its version in every language.
 
 ## Enable
