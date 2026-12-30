@@ -94,6 +94,11 @@ test.describe('the server renders the page of', () => {
     ['/en/team/42', 'Team 42', 'team 42'],
     ['/es/home', 'Inicio', 'home'],
     ['/es/users/profile/1', 'Miembro 1', 'member 1'],
+    // Without the language, the translation tells which one it is.
+    ['/compañía/42', 'Equipo 42', 'team 42'],
+    ['/usuarios/perfil/1', 'Miembro 1', 'member 1'],
+    ['/company/42', 'Team 42', 'team 42'],
+    ['/team/42', 'Team 42', 'team 42'],
   ]
   for (const [url, title, content] of cases) {
     test(url, async ({ request }, { project }) => {
@@ -127,6 +132,7 @@ test.describe('SEO links', () => {
   const cases: [string, unknown[][]][] = [
     ['/es/compañía/42', linksOf(team[1], team[0], team[1])],
     ['/en/company/42', linksOf(team[0], team[0], team[1])],
+    ['/compañía/42', linksOf(team[1], team[0], team[1])],
     [
       '/es/usuarios/perfil/1',
       linksOf(
