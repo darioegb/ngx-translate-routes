@@ -70,6 +70,9 @@ export class NgxTranslateRoutesService {
     language: string | null
   } | null = null
 
+  /** Language of the translated URL the server was asked for, which can come without its prefix. */
+  private _serverLanguage: string | null = null
+
   constructor() {
     this.translate.onLangChange
       .pipe(
@@ -108,8 +111,10 @@ export class NgxTranslateRoutesService {
     const cleanUrl = url.split('?')[0]
     // The first one knows about language prefixes (`/es`, `/en/company`), the second one also
     // looks up a URL that starts like a route of the app.
+    const direct = await this.helperService.resolveDirectUrl(cleanUrl)
+    this._serverLanguage = direct?.language ?? null
     const resolved =
-      (await this.helperService.resolveDirectUrl(cleanUrl)) ??
+      direct ??
       (await this.helperService.detectLanguageFromTranslatedUrl(cleanUrl))
     if (resolved) {
       await this.registerRoute(cleanUrl, resolved.originalPath)
@@ -415,7 +420,7 @@ export class NgxTranslateRoutesService {
   async checkConfigValueAndMakeTranslations(): Promise<void> {
     // Settle the language first: the route translation reads it, and switching it
     // from inside the translation would race whatever else uses it.
-    const language = this._directUrl?.language
+    const language = this._directUrl?.language ?? this._serverLanguage
     this._directUrl = null
     await this.helperService.ensureCorrectLanguage(language ?? undefined)
 
