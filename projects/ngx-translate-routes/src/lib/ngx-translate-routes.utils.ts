@@ -51,3 +51,6 @@ export function matchRoute(
 export function decodePath(path: string): string {
   return path.split('/').map(decodeSegment).join('/')
 }
+
+/** Routes the server adds for the translated URL it was asked for, they are not routes of the app. */
+export const translatedRoutes = new WeakSet<Route>()

@@ -7,7 +7,11 @@ import { RoutePath } from './ngx-translate-routes.interfaces'
 import { NGX_TRANSLATE_ROUTES_CONFIG } from './ngx-translate-routes.token'
 import { lastRouteKey } from './ngx-translate-routes.constants'
 import { NgxTranslateRoutesStateService } from './ngx-translate-routes-state.service'
-import { decodeSegment, matchRoute } from './ngx-translate-routes.utils'
+import {
+  decodeSegment,
+  matchRoute,
+  translatedRoutes,
+} from './ngx-translate-routes.utils'
 
 @Injectable({
   providedIn: 'root',
@@ -28,7 +32,8 @@ export class NgxTranslateRoutesHelperService {
 
   private get routesWithoutWildcard() {
     return this.router.config.filter(
-      (route) => route.path && route.path !== '**',
+      (route) =>
+        route.path && route.path !== '**' && !translatedRoutes.has(route),
     )
   }
 

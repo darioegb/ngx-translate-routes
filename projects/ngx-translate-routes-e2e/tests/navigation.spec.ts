@@ -85,19 +85,35 @@ test.describe('translated URLs opened directly', () => {
   }
 })
 
-test('the server renders the page of a translated URL', async ({ request }, {
-  project,
-}) => {
-  test.skip(project.name !== 'ssr', 'there is no server render')
+test.describe('the server renders the page of', () => {
+  const cases = [
+    ['/es/compañía/42', 'Equipo 42', 'team 42'],
+    ['/en/company/42', 'Team 42', 'team 42'],
+    // The language with a path that is not translated.
+    ['/es/team/42', 'Equipo 42', 'team 42'],
+    ['/en/team/42', 'Team 42', 'team 42'],
+    ['/es/home', 'Inicio', 'home'],
+    ['/es/users/profile/1', 'Miembro 1', 'member 1'],
+  ]
+  for (const [url, title, content] of cases) {
+    test(url, async ({ request }, { project }) => {
+      test.skip(project.name !== 'ssr', 'there is no server render')
 
-  const response = await request.get(encodeURI('/es/compañía/42'), {
-    maxRedirects: 0,
+      const response = await request.get(encodeURI(url), { maxRedirects: 0 })
+
+      expect(response.status()).toBe(200)
+      const html = await response.text()
+      expect(html).toContain(`<title>${title}</title>`)
+      expect(html).toMatch(new RegExp(`>\\s*${content}\\s*</h1>`))
+    })
+  }
+
+  test('a bare language', async ({ request }, { project }) => {
+    test.skip(project.name !== 'ssr', 'there is no server render')
+
+    const html = await (await request.get('/es')).text()
+    expect(html).toContain('<title>Inicio</title>')
   })
-
-  expect(response.status()).toBe(200)
-  const html = await response.text()
-  expect(html).toContain('<title>Equipo 42</title>')
-  expect(html).toContain('team 42</h1>')
 })
 
 test('keeps the query, fragment and state of a link', async ({ page }) => {

@@ -805,19 +805,16 @@ describe('NgxTranslateRoutesService', () => {
       expect(checkConfigSpy).toHaveBeenCalled()
     }))
 
-    it('handleServerSideRouteTranslation should process URL', fakeAsync(() => {
-      vi.spyOn(
-        helperService,
-        'detectLanguageFromTranslatedUrl',
-      ).mockReturnValue(
-        Promise.resolve({ originalPath: 'about', language: 'en' }),
-      )
+    it('handleServerSideRouteTranslation should register the route of the URL', async () => {
+      vi.spyOn(helperService, 'resolveDirectUrl').mockResolvedValue({
+        originalPath: 'about',
+        language: 'en',
+      })
 
-      service.handleServerSideRouteTranslation()
-      tick()
+      await service.handleServerSideRouteTranslation()
 
-      expect(helperService.detectLanguageFromTranslatedUrl).toHaveBeenCalled()
-    }))
+      expect(TestBed.inject(Router).config[0].path).toBe('en/about')
+    })
   })
 
   describe('Service Methods Coverage', () => {
