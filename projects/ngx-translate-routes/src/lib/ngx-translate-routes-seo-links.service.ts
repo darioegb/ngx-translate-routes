@@ -111,9 +111,9 @@ export class NgxTranslateRoutesSeoLinksService {
 
   private absoluteUrl(url: string): string {
     const { protocol, hostname, port } = this.platformLocation
+    const host = port ? `${hostname}:${port}` : hostname
     const origin =
-      this.config.seoLinks?.origin?.replace(/\/$/, '') ??
-      `${protocol}//${hostname}${port ? `:${port}` : ''}`
+      this.config.seoLinks?.origin?.replace(/\/$/, '') ?? `${protocol}//${host}`
     return origin + this.location.prepareExternalUrl(url)
   }
 
