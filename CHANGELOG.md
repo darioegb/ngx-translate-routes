@@ -1,3 +1,10 @@
+## 4.2.0 (2026-12-30)
+
+* Merge pull request #99 from darioegb/feat/seo-links ([b003079](https://github.com/darioegb/ngx-translate-routes/commit/b003079)), closes [#99](https://github.com/darioegb/ngx-translate-routes/issues/99)
+* refactor: build the origin of the SEO links without nested templates ([6790ac6](https://github.com/darioegb/ngx-translate-routes/commit/6790ac6))
+* feat: add withSeoLinks() for the canonical and hreflang links ([1278495](https://github.com/darioegb/ngx-translate-routes/commit/1278495))
+* fix: render on the server the URLs that start with a language ([1fd14b2](https://github.com/darioegb/ngx-translate-routes/commit/1fd14b2))
+
 ## 4.1.0 (2026-12-29)
 
 * Merge branch 'main' into fix/keep-param-values ([27de0f1](https://github.com/darioegb/ngx-translate-routes/commit/27de0f1))
