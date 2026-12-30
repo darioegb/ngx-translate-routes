@@ -41,6 +41,8 @@ Un enlace compartido o una pestaña nueva, como `/es/sobreNosotros`, se resuelve
 
 ## Links a otros idiomas
 
+_Desde la 4.1.0_
+
 `translateUrl()` devuelve la URL de una ruta en otro idioma, sin cambiar el actual. Sirve para un selector de idioma con links reales:
 
 ```typescript
@@ -55,6 +57,8 @@ Conserva la query string y el fragment, y también acepta una URL ya traducida. 
 Los hijos de una ruta lazy solo se conocen para la página actual. En otras URLs lazy, un valor de parámetro que coincide con una clave se traduce.
 
 ## Rutas hijas
+
+_Desde la 4.1.0_
 
 La traducción anidada se usa para el hijo de esa ruta: con estas claves, `/users/profile/1` se escribe `/usuarios/perfil/1`.
 

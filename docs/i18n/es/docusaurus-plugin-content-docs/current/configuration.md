@@ -12,6 +12,8 @@ provideNgxTranslateRoutes(config?, ...features)
 
 La configuración contiene las opciones que necesita toda app. Todo lo opcional es una **funcionalidad** (_feature_): una función `withX()` que se pasa después de la configuración. Las que no uses no entran en tu bundle.
 
+Lo que se agregó después de la 4.0.0 indica desde qué versión está disponible. Todo lo demás funciona en cualquier 4.x.
+
 ## Configuración
 
 | Opción               | Tipo                       | Por defecto | Descripción                                                                                                                                      |
@@ -30,7 +32,7 @@ Pasar una opción que pasó a ser una función lanza un error que indica su reem
 | `withQueryParamsTranslation({ routeSuffix, paramsSuffix })` | `ngx-translate-routes`     | Traduce los nombres de los query params. Mira la [guía](guides/query-params)                               |
 | `withRouteTranslationStrategy(strategy, routes)`            | `ngx-translate-routes`     | Resuelve la clave de algunas rutas con tu propia función. Mira la [guía](guides/custom-strategy)           |
 | `withCookieCache({ expirationDays, sameSite })`             | `ngx-translate-routes`     | Guarda el historial de URLs traducidas en cookies. Mira la [guía](guides/caching)                          |
-| `withSeoLinks({ origin, queryParams })`                     | `ngx-translate-routes`     | Agrega los links `canonical` y `hreflang` de la página. Mira la [guía](guides/seo)                         |
+| `withSeoLinks({ origin, queryParams })`                     | `ngx-translate-routes`     | Agrega los links `canonical` y `hreflang` de la página. Desde la 4.2.0. Mira la [guía](guides/seo)         |
 | `withTitleTranslation({ keyPrefix })`                       | `ngx-translate-routes`     | Cambia dónde se buscan los títulos. La traducción de títulos ya está activa. Mira la [guía](guides/titles) |
 | `withoutTitleTranslation()`                                 | `ngx-translate-routes`     | Deja el título de la página a Angular                                                                      |
 | `withSsr()`                                                 | `ngx-translate-routes/ssr` | Traduce las rutas en el servidor. Mira la [guía](guides/ssr)                                               |
