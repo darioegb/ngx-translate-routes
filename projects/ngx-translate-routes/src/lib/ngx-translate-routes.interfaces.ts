@@ -18,6 +18,13 @@ export interface RouteSuffixesWithQueryParams {
   params: string
 }
 
+export interface SeoLinksOptions {
+  /** Origin of the links, e.g. `https://example.com`. Defaults to the one of the request. */
+  origin?: string
+  /** Query params that make a different page (`['page']`), the others are left out of the links. */
+  queryParams?: string[]
+}
+
 /** The configuration the library works with once the base options and every feature are merged. */
 export interface NgxTranslateRoutesResolvedConfig {
   availableLanguages: string[]
@@ -35,6 +42,7 @@ export interface NgxTranslateRoutesResolvedConfig {
   cookieExpirationDays: number
   cookieSameSite: 'Lax' | 'Strict' | 'None'
   enableSsrRouteTranslation: boolean
+  seoLinks?: SeoLinksOptions
 }
 
 /** A piece of optional behaviour for `provideNgxTranslateRoutes()`. Create one with a `withX()` function. */

@@ -18,7 +18,10 @@ import { filter } from 'rxjs/operators'
 import { Observable, Subject } from 'rxjs'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { RoutePath } from './ngx-translate-routes.interfaces'
-import { NGX_TRANSLATE_ROUTES_CONFIG } from './ngx-translate-routes.token'
+import {
+  NGX_TRANSLATE_ROUTES_CONFIG,
+  NGX_TRANSLATE_ROUTES_SEO_LINKS,
+} from './ngx-translate-routes.token'
 import { NgxTranslateRoutesHelperService } from './ngx-translate-routes-helper.service'
 import { NgxTranslateRoutesTitleStrategy } from './ngx-translate-routes-title.strategy'
 import { lastRouteKey } from './ngx-translate-routes.constants'
@@ -37,6 +40,9 @@ export class NgxTranslateRoutesService {
   private readonly config = inject(NGX_TRANSLATE_ROUTES_CONFIG)
   private readonly stateService = inject(NgxTranslateRoutesStateService)
   private readonly titleStrategy = inject(NgxTranslateRoutesTitleStrategy, {
+    optional: true,
+  })
+  private readonly seoLinks = inject(NGX_TRANSLATE_ROUTES_SEO_LINKS, {
     optional: true,
   })
   private readonly pendingTasks = inject(PendingTasks)
@@ -415,6 +421,9 @@ export class NgxTranslateRoutesService {
 
     await this.helperService.translateRoute()
     this._lastAppliedLang = this.translate.getCurrentLang()
+    // Not awaited: it can load other languages, and nothing else depends on it. It handles its
+    // own errors. On the server this also runs before there is a page.
+    if (this.router.navigated) void this.seoLinks?.update()
   }
 
   /* istanbul ignore next - Language change handling with path restoration */

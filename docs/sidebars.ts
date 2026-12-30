@@ -13,6 +13,7 @@ const sidebars: SidebarsConfig = {
         'guides/titles',
         'guides/language-in-path',
         'guides/ssr',
+        'guides/seo',
         'guides/query-params',
         'guides/custom-strategy',
         'guides/caching',
