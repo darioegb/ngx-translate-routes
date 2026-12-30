@@ -41,7 +41,9 @@ A shared link or a new tab, such as `/es/sobreNosotros`, is resolved from the lo
 
 ## Links to other languages
 
-_Since 4.1.0_
+:::info
+`translateUrl()` is available since **v4.1.0**.
+:::
 
 `translateUrl()` gives the URL of a route in another language, without changing the current one. Use it for a language selector made of real links:
 
@@ -58,7 +60,9 @@ The children of a lazy route are only known for the current page. For other lazy
 
 ## Child routes
 
-_Since 4.1.0_
+:::info
+Nested translations are used in the URL since **v4.1.0**.
+:::
 
 A nested translation is used for the child of that route: with the keys below, `/users/profile/1` is written as `/usuarios/perfil/1`.
 
