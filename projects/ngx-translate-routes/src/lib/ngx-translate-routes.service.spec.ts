@@ -815,6 +815,23 @@ describe('NgxTranslateRoutesService', () => {
 
       expect(TestBed.inject(Router).config[0].path).toBe('en/about')
     })
+
+    it('uses on the server the language of a translated URL without prefix', async () => {
+      vi.spyOn(helperService, 'resolveDirectUrl').mockResolvedValue({
+        originalPath: 'about',
+        language: 'es',
+      })
+      vi.spyOn(helperService, 'translateRoute').mockResolvedValue(undefined)
+      const ensureLanguage = vi
+        .spyOn(helperService, 'ensureCorrectLanguage')
+        .mockResolvedValue(undefined)
+
+      await service.initForSsr()
+      // The navigation that follows must not go back to the default language.
+      await service.checkConfigValueAndMakeTranslations()
+
+      expect(ensureLanguage.mock.calls).toEqual([['es'], ['es']])
+    })
   })
 
   describe('Service Methods Coverage', () => {
