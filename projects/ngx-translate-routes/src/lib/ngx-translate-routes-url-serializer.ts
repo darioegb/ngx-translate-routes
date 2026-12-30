@@ -217,47 +217,52 @@ export class NgxTranslateRoutesUrlSerializer implements UrlSerializer {
     let wildcard: RouteMatch | null = null
 
     for (const route of routes) {
-      if (route.outlet && route.outlet !== PRIMARY_OUTLET) continue
+      const match = this.matchRoute(route, segments, reading, offset, firstPart)
+      if (!match) continue
 
-      const own = {
-        route,
-        path: [] as string[],
-        params: [] as boolean[],
-        skipTranslation: route.data?.['skipTranslation'] === true,
-        isPartial: false,
-      }
-      if (route.path === '**') {
-        // Nothing is known about this path, it stays as it is.
-        const params = segments.map(() => true)
-        wildcard ??= { ...own, path: segments, params }
-        continue
-      }
-
-      const start = route.matcher
-        ? matchWithMatcher(route, segments, reading, offset, firstPart)
-        : matchWithPath(route, segments, reading, offset, firstPart)
-      if (!start) continue
-
-      Object.assign(own, start)
-      const consumed = start.path.length
-      const rest = segments.slice(consumed)
-      const children = this.childrenOf(route)
-      const child =
-        children &&
-        this.match(
-          children,
-          rest,
-          reading,
-          offset + consumed,
-          firstPart || (start.path[0] ?? ''),
-        )
-      if (child) return withParent(own, child)
-      if (!rest.length) return own
-      if (route.loadChildren && !children) {
-        partial ??= { ...own, isPartial: true }
-      }
+      // One that comes from the children of the route is already the best of them.
+      const isOwn = match.route === route
+      if (isOwn && match.isPartial) partial ??= match
+      else if (isOwn && route.path === '**') wildcard ??= match
+      else return match
     }
     return partial ?? wildcard
+  }
+
+  private matchRoute(
+    route: Route,
+    segments: string[],
+    reading: Reading,
+    offset: number,
+    firstPart: string,
+  ): RouteMatch | null {
+    if (route.outlet && route.outlet !== PRIMARY_OUTLET) return null
+
+    const start = matchStart(route, segments, reading, offset, firstPart)
+    if (!start) return null
+
+    const own: RouteMatch = {
+      ...start,
+      route,
+      skipTranslation: route.data?.['skipTranslation'] === true,
+      isPartial: false,
+    }
+    const consumed = start.path.length
+    const rest = segments.slice(consumed)
+    const children = this.childrenOf(route)
+    if (children) {
+      const first = firstPart || (start.path[0] ?? '')
+      const child = this.match(
+        children,
+        rest,
+        reading,
+        offset + consumed,
+        first,
+      )
+      if (child) return withParent(own, child)
+    }
+    if (!rest.length) return own
+    return route.loadChildren && !children ? { ...own, isPartial: true } : null
   }
 
   private childrenOf(route: Route): Route[] | undefined {
@@ -377,6 +382,23 @@ const AS_WRITTEN: Reading = {
 }
 
 type PathMatch = Pick<RouteMatch, 'path' | 'params'>
+
+/** Matches the part of a path that belongs to the route itself, without its children. */
+function matchStart(
+  route: Route,
+  segments: string[],
+  reading: Reading,
+  offset: number,
+  firstPart: string,
+): PathMatch | null {
+  // Nothing is known about this path, it stays as it is.
+  if (route.path === '**') {
+    return { path: segments, params: segments.map(() => true) }
+  }
+  return route.matcher
+    ? matchWithMatcher(route, segments, reading, offset, firstPart)
+    : matchWithPath(route, segments, reading, offset, firstPart)
+}
 
 function matchWithPath(
   route: Route,
