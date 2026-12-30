@@ -85,19 +85,121 @@ test.describe('translated URLs opened directly', () => {
   }
 })
 
-test('the server renders the page of a translated URL', async ({ request }, {
-  project,
-}) => {
-  test.skip(project.name !== 'ssr', 'there is no server render')
+test.describe('the server renders the page of', () => {
+  const cases = [
+    ['/es/compañía/42', 'Equipo 42', 'team 42'],
+    ['/en/company/42', 'Team 42', 'team 42'],
+    // The language with a path that is not translated.
+    ['/es/team/42', 'Equipo 42', 'team 42'],
+    ['/en/team/42', 'Team 42', 'team 42'],
+    ['/es/home', 'Inicio', 'home'],
+    ['/es/users/profile/1', 'Miembro 1', 'member 1'],
+  ]
+  for (const [url, title, content] of cases) {
+    test(url, async ({ request }, { project }) => {
+      test.skip(project.name !== 'ssr', 'there is no server render')
 
-  const response = await request.get(encodeURI('/es/compañía/42'), {
-    maxRedirects: 0,
+      const response = await request.get(encodeURI(url), { maxRedirects: 0 })
+
+      expect(response.status()).toBe(200)
+      const html = await response.text()
+      expect(html).toContain(`<title>${title}</title>`)
+      expect(html).toMatch(new RegExp(`>\\s*${content}\\s*</h1>`))
+    })
+  }
+
+  test('a bare language', async ({ request }, { project }) => {
+    test.skip(project.name !== 'ssr', 'there is no server render')
+
+    const html = await (await request.get('/es')).text()
+    expect(html).toContain('<title>Inicio</title>')
   })
+})
 
-  expect(response.status()).toBe(200)
-  const html = await response.text()
-  expect(html).toContain('<title>Equipo 42</title>')
-  expect(html).toContain('team 42</h1>')
+test.describe('SEO links', () => {
+  const linksOf = (canonical: string, en: string, es: string) => [
+    ['canonical', null, canonical],
+    ['en', en],
+    ['es', es],
+    ['x-default', en],
+  ]
+  const team = ['/en/company/42', '/es/compañía/42']
+  const cases: [string, unknown[][]][] = [
+    ['/es/compañía/42', linksOf(team[1], team[0], team[1])],
+    ['/en/company/42', linksOf(team[0], team[0], team[1])],
+    [
+      '/es/usuarios/perfil/1',
+      linksOf(
+        '/es/usuarios/perfil/1',
+        '/en/users/profile/1',
+        '/es/usuarios/perfil/1',
+      ),
+    ],
+    // Only the query params that make another page are kept.
+    [
+      '/es/compañía/42?tab=1&page=2',
+      linksOf(`${team[1]}?page=2`, `${team[0]}?page=2`, `${team[1]}?page=2`),
+    ],
+    ['/plain', [['canonical', null, '/plain']]],
+    ['/nothing-here', []],
+  ]
+  const normalize = (links: unknown[][]) =>
+    links
+      .map((link) => (link[0] === 'canonical' ? link : ['alternate', ...link]))
+      .map((link) => link.join(' '))
+      .sort()
+  const read = (page: Page) =>
+    page.evaluate(() =>
+      [
+        ...document.head.querySelectorAll(
+          'link[rel="canonical"], link[rel="alternate"]',
+        ),
+      ]
+        .map((link) => {
+          const url = new URL(link.getAttribute('href')!)
+          if (url.origin !== location.origin) return `wrong origin ${url}`
+          return [
+            link.getAttribute('rel'),
+            link.getAttribute('hreflang'),
+            decodeURI(url.pathname + url.search),
+          ].join(' ')
+        })
+        .sort(),
+    )
+
+  for (const [url, links] of cases) {
+    test(`of ${url}`, async ({ page }) => {
+      await page.goto(encodeURI(url))
+      await expect.poll(() => read(page)).toEqual(normalize(links))
+    })
+
+    test(`of ${url} without JavaScript`, async ({ browser }, { project }) => {
+      test.skip(project.name !== 'ssr', 'there is no server render')
+      const page = await browser.newPage({
+        baseURL: project.use.baseURL,
+        javaScriptEnabled: false,
+      })
+      await page.goto(encodeURI(url))
+      expect(await read(page)).toEqual(normalize(links))
+      await page.close()
+    })
+  }
+
+  test('follow the navigation and the language', async ({ page }) => {
+    await page.goto('/es/inicio')
+    await link(page, 'team 42').click()
+    await expect
+      .poll(() => read(page))
+      .toEqual(normalize(linksOf(team[1], team[0], team[1])))
+
+    await page.getByRole('button', { name: 'en', exact: true }).click()
+    await expect
+      .poll(() => read(page))
+      .toEqual(normalize(linksOf(team[0], team[0], team[1])))
+
+    await link(page, 'plain').click()
+    await expect.poll(() => read(page)).toEqual(['canonical  /plain'])
+  })
 })
 
 test('keeps the query, fragment and state of a link', async ({ page }) => {

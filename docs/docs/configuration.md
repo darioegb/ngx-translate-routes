@@ -30,16 +30,18 @@ Passing an option that moved to a feature throws an error that names its replace
 | `withQueryParamsTranslation({ routeSuffix, paramsSuffix })` | `ngx-translate-routes`     | Translates query parameter names. See [guide](guides/query-params)                              |
 | `withRouteTranslationStrategy(strategy, routes)`            | `ngx-translate-routes`     | Resolves the key of some routes with your own function. See [guide](guides/custom-strategy)     |
 | `withCookieCache({ expirationDays, sameSite })`             | `ngx-translate-routes`     | Keeps the translated URL history in cookies. See [guide](guides/caching)                        |
+| `withSeoLinks({ origin, queryParams })`                     | `ngx-translate-routes`     | Adds the `canonical` and `hreflang` links of the page. See [guide](guides/seo)                  |
 | `withTitleTranslation({ keyPrefix })`                       | `ngx-translate-routes`     | Changes where titles are looked up. Title translation is already on. See [guide](guides/titles) |
 | `withoutTitleTranslation()`                                 | `ngx-translate-routes`     | Leaves the page title to Angular                                                                |
 | `withSsr()`                                                 | `ngx-translate-routes/ssr` | Translates routes on the server. See [guide](guides/ssr)                                        |
 
-| Feature option                           | Default                                         |
-| ---------------------------------------- | ----------------------------------------------- |
-| `withLanguageInPath({ includeDefault })` | `includeDefault: false`                         |
-| `withQueryParamsTranslation()`           | `routeSuffix: 'root'`, `paramsSuffix: 'params'` |
-| `withCookieCache()`                      | `expirationDays: 30`, `sameSite: 'Lax'`         |
-| `withTitleTranslation()`                 | `keyPrefix: 'titles'`                           |
+| Feature option                           | Default                                                |
+| ---------------------------------------- | ------------------------------------------------------ |
+| `withLanguageInPath({ includeDefault })` | `includeDefault: false`                                |
+| `withQueryParamsTranslation()`           | `routeSuffix: 'root'`, `paramsSuffix: 'params'`        |
+| `withCookieCache()`                      | `expirationDays: 30`, `sameSite: 'Lax'`                |
+| `withSeoLinks()`                         | `origin`: the origin of the request, `queryParams: []` |
+| `withTitleTranslation()`                 | `keyPrefix: 'titles'`                                  |
 
 ## Examples
 

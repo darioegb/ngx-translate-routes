@@ -1,5 +1,11 @@
 import { Location } from '@angular/common'
-import { DestroyRef, Injectable, inject, DOCUMENT } from '@angular/core'
+import {
+  DestroyRef,
+  Injectable,
+  PendingTasks,
+  inject,
+  DOCUMENT,
+} from '@angular/core'
 import { TranslateService } from '@ngx-translate/core'
 import {
   Router,
@@ -12,12 +18,15 @@ import { filter } from 'rxjs/operators'
 import { Observable, Subject } from 'rxjs'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { RoutePath } from './ngx-translate-routes.interfaces'
-import { NGX_TRANSLATE_ROUTES_CONFIG } from './ngx-translate-routes.token'
+import {
+  NGX_TRANSLATE_ROUTES_CONFIG,
+  NGX_TRANSLATE_ROUTES_SEO_LINKS,
+} from './ngx-translate-routes.token'
 import { NgxTranslateRoutesHelperService } from './ngx-translate-routes-helper.service'
 import { NgxTranslateRoutesTitleStrategy } from './ngx-translate-routes-title.strategy'
 import { lastRouteKey } from './ngx-translate-routes.constants'
 import { NgxTranslateRoutesStateService } from './ngx-translate-routes-state.service'
-import { decodePath } from './ngx-translate-routes.utils'
+import { decodePath, translatedRoutes } from './ngx-translate-routes.utils'
 
 @Injectable({
   providedIn: 'root',
@@ -33,6 +42,10 @@ export class NgxTranslateRoutesService {
   private readonly titleStrategy = inject(NgxTranslateRoutesTitleStrategy, {
     optional: true,
   })
+  private readonly seoLinks = inject(NGX_TRANSLATE_ROUTES_SEO_LINKS, {
+    optional: true,
+  })
+  private readonly pendingTasks = inject(PendingTasks)
   private readonly _destroyRef = inject(DestroyRef)
 
   private readonly _languageChange = new Subject<void>()
@@ -93,23 +106,13 @@ export class NgxTranslateRoutesService {
     if (!url || url === '/') return
 
     const cleanUrl = url.split('?')[0]
-    const defaultLangPrefix = `/${this.translate.getFallbackLang()}`
-
-    if (
-      this.config.includeDefaultLanguageInPath &&
-      (cleanUrl.startsWith(`${defaultLangPrefix}/`) ||
-        cleanUrl === defaultLangPrefix)
-    ) {
-      const pathWithoutLang =
-        cleanUrl.replace(new RegExp(`^${defaultLangPrefix}/?`), '') || '/'
-      await this.registerRoute(cleanUrl, pathWithoutLang)
-      return
-    }
-
-    const detected =
-      await this.helperService.detectLanguageFromTranslatedUrl(cleanUrl)
-    if (detected) {
-      await this.registerRoute(cleanUrl, detected.originalPath)
+    // The first one knows about language prefixes (`/es`, `/en/company`), the second one also
+    // looks up a URL that starts like a route of the app.
+    const resolved =
+      (await this.helperService.resolveDirectUrl(cleanUrl)) ??
+      (await this.helperService.detectLanguageFromTranslatedUrl(cleanUrl))
+    if (resolved) {
+      await this.registerRoute(cleanUrl, resolved.originalPath)
     }
   }
 
@@ -128,7 +131,7 @@ export class NgxTranslateRoutesService {
     )
 
     if (originalRoute) {
-      this.router.config.unshift({
+      this.addTranslatedRoute({
         ...originalRoute,
         path: translatedPath.startsWith('/')
           ? translatedPath.slice(1)
@@ -141,6 +144,11 @@ export class NgxTranslateRoutesService {
 
     // This one can redirect to the original URL, which has to stay encoded.
     await this.registerNestedRoute(translatedPath, originalUrl)
+  }
+
+  private addTranslatedRoute(route: Route): void {
+    translatedRoutes.add(route)
+    this.router.config.unshift(route)
   }
 
   /** Registers `usuarios/:id` for a URL such as `/usuarios/42` that belongs to `users/:id`. */
@@ -171,7 +179,7 @@ export class NgxTranslateRoutesService {
       )
       .join('/')
 
-    this.router.config.unshift({ ...route, path })
+    this.addTranslatedRoute({ ...route, path })
     return true
   }
 
@@ -200,7 +208,7 @@ export class NgxTranslateRoutesService {
       baseRoute,
     )
 
-    this.router.config.unshift(translatedRoute)
+    this.addTranslatedRoute(translatedRoute)
   }
 
   /* istanbul ignore next - Dynamic path building for SSR routes */
@@ -332,8 +340,11 @@ export class NgxTranslateRoutesService {
         if (event instanceof NavigationStart) {
           this.handleNavigationStart(event, lastRoute || false)
         } else {
+          // The server has to wait for the translation before it sends the page.
+          const done = this.pendingTasks.add()
           this.checkConfigValueAndMakeTranslations()
             .finally(() => {
+              done()
               this._initialTranslationDone = true
             })
             .catch((error) => {
@@ -410,6 +421,9 @@ export class NgxTranslateRoutesService {
 
     await this.helperService.translateRoute()
     this._lastAppliedLang = this.translate.getCurrentLang()
+    // Not awaited: it can load other languages, and nothing else depends on it. It handles its
+    // own errors. On the server this also runs before there is a page.
+    if (this.router.navigated) void this.seoLinks?.update()
   }
 
   /* istanbul ignore next - Language change handling with path restoration */

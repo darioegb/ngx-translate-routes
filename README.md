@@ -126,6 +126,7 @@ Everything else is a feature, passed after the config:
 | `withQueryParamsTranslation({ routeSuffix, paramsSuffix })` | Translates query parameter names                                |
 | `withRouteTranslationStrategy(strategy, routes)`            | Resolves the key of some routes with your own function          |
 | `withCookieCache({ expirationDays, sameSite })`             | Keeps the translated URL history in cookies, not `localStorage` |
+| `withSeoLinks({ origin, queryParams })`                     | Adds the `canonical` and `hreflang` links of the page           |
 | `withTitleTranslation({ keyPrefix })`                       | Changes where titles are looked up (`titles` by default)        |
 | `withoutTitleTranslation()`                                 | Leaves the page title to Angular                                |
 | `withSsr()` from `ngx-translate-routes/ssr`                 | Translates routes on the server                                 |
@@ -301,6 +302,18 @@ inject(NgxTranslateRoutesService).languageChange$.subscribe(() => {
 
 ```typescript
 inject(NgxTranslateRoutesService).translateUrl('/about', 'es') // Promise<'/es/sobreNosotros'>
+```
+
+### SEO links
+
+`withSeoLinks()` keeps the `canonical` and `hreflang` links of the current page in the `<head>`, also on the server:
+
+```typescript
+provideNgxTranslateRoutes(
+  { availableLanguages: ['en', 'es'] },
+  withLanguageInPath({ includeDefault: true }),
+  withSeoLinks({ origin: 'https://example.com' }),
+)
 ```
 
 ### Customizing cache strategy

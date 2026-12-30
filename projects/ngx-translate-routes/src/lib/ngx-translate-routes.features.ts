@@ -1,7 +1,10 @@
 import {
   NgxTranslateRoutesFeature,
   NgxTranslateRoutesResolvedConfig,
+  SeoLinksOptions,
 } from './ngx-translate-routes.interfaces'
+import { NgxTranslateRoutesSeoLinksService } from './ngx-translate-routes-seo-links.service'
+import { NGX_TRANSLATE_ROUTES_SEO_LINKS } from './ngx-translate-routes.token'
 
 /**
  * Builds a feature for `provideNgxTranslateRoutes()`. The built-in `withX()` functions use it,
@@ -63,6 +66,22 @@ export function withQueryParamsTranslation(
       params: options.paramsSuffix ?? 'params',
     },
   })
+}
+
+/**
+ * Adds the `canonical` and `hreflang` links of the current page to the `<head>`, so search
+ * engines know its version in every language. It needs a URL per language, such as the ones
+ * of `withLanguageInPath()`, and loads the translations of all of them.
+ */
+export function withSeoLinks(
+  options: SeoLinksOptions = {},
+): NgxTranslateRoutesFeature {
+  return makeNgxTranslateRoutesFeature('SeoLinks', { seoLinks: options }, [
+    {
+      provide: NGX_TRANSLATE_ROUTES_SEO_LINKS,
+      useClass: NgxTranslateRoutesSeoLinksService,
+    },
+  ])
 }
 
 /** Resolves the translation key of the given routes with your own function. */
