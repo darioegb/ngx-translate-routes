@@ -76,7 +76,7 @@ The showcase app in this repository runs in two modes from the same code, with S
 npm install ngx-translate-routes @ngx-translate/core @ngx-translate/http-loader
 ```
 
-Requires Angular 21+ and `@ngx-translate/core` 18+. For older versions, use ngx-translate-routes 3.
+Requires Angular 22+ and `@ngx-translate/core` 18+. For Angular 21 use ngx-translate-routes 4, and for older versions ngx-translate-routes 3.
 
 ## Setup
 
@@ -127,36 +127,27 @@ Everything else is a feature, passed after the config:
 | `withLanguageInPath({ includeDefault })`                    | Puts the language in the URL: `/es/sobreNosotros`                   |
 | `withQueryParamsTranslation({ routeSuffix, paramsSuffix })` | Translates query parameter names                                    |
 | `withRouteTranslationStrategy(strategy, routes)`            | Resolves the key of some routes with your own function              |
-| `withCookieCache({ expirationDays, sameSite })`             | Keeps the translated URL history in cookies, not `localStorage`     |
 | `withSeoLinks({ origin, queryParams })`                     | Adds the `canonical` and `hreflang` links of the page (since 4.2.0) |
 | `withTitleTranslation({ keyPrefix })`                       | Changes where titles are looked up (`titles` by default)            |
 | `withoutTitleTranslation()`                                 | Leaves the page title to Angular                                    |
-| `withSsr()` from `ngx-translate-routes/ssr`                 | Translates routes on the server                                     |
 
 ```typescript
 import {
   provideNgxTranslateRoutes,
   withLanguageInPath,
-  withCookieCache,
+  withQueryParamsTranslation,
 } from 'ngx-translate-routes'
 
 provideNgxTranslateRoutes(
   { availableLanguages: ['en', 'es'] },
   withLanguageInPath({ includeDefault: true }),
-  withCookieCache({ expirationDays: 7 }),
+  withQueryParamsTranslation(),
 )
 ```
 
 ### Server-Side Rendering (SSR)
 
-Add `withSsr()` from the `ngx-translate-routes/ssr` entry point. Put it in the shared `app.config.ts`, it works in the browser and the server:
-
-```typescript
-import { provideNgxTranslateRoutes } from 'ngx-translate-routes'
-import { withSsr } from 'ngx-translate-routes/ssr'
-
-provideNgxTranslateRoutes({ availableLanguages: ['en', 'es'] }, withSsr())
-```
+There is nothing to add: with the provider in the shared `app.config.ts`, routes are translated in the browser and on the server.
 
 **Step 2:** Add the translations in a JSON file for each language. Every property is named after the route it describes, for example:
 
@@ -195,8 +186,6 @@ const routes: Routes = [
 `title: 'about'` is replaced with the `titles.about` value of the active language, **About Us** in the JSON of step 2. The page title is set by an Angular `TitleStrategy`, so it follows every navigation and also works on the server. A title with no translation, like `Dashboard`, is shown as written.
 
 To translate routes, add an object for them in the translation file, as in step 2. The key must be the same as the route path.
-
-> `data: { title: 'about' }`, the v3 way of naming the key, still works but is deprecated and will be removed in v5.
 
 ### Dynamic Title
 
@@ -324,15 +313,18 @@ provideNgxTranslateRoutes(
 )
 ```
 
-### Customizing cache strategy
+### The original URL
 
-The translated URL history is kept in `localStorage`. Use `withCookieCache` to keep it in cookies, with an optional expiration:
+> [!NOTE]
+> `originalUrl` and `getOriginalUrl()` are available since **v5.0.0**.
+
+`router.url` is the translated URL, and so are the ones in guards and router events. For the one your routes are written with, the same in every language:
 
 ```typescript
-provideNgxTranslateRoutes(
-  { availableLanguages: ['en', 'es'] },
-  withCookieCache({ expirationDays: 30, sameSite: 'Lax' }),
-)
+const translateRoutes = inject(NgxTranslateRoutesService)
+
+translateRoutes.originalUrl() // a signal: '/about' on /es/sobreNosotros
+translateRoutes.getOriginalUrl(state.url) // for any other URL
 ```
 
 ## Language in Path
@@ -375,8 +367,8 @@ With this configuration:
 
 The repository includes a showcase app (`projects/ngx-translate-routes-showcase`) that runs in two modes from the same code:
 
-- **SSR** (default): uses `withSsr()` from `ngx-translate-routes/ssr`.
-- **Client-only**: the same provider without `withSsr()`, with no server and no hydration.
+- **SSR** (default).
+- **Client-only**: the same provider, with no server and no hydration.
 
 ### Running the showcase
 

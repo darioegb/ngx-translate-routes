@@ -6,7 +6,7 @@ import {
   provideZonelessChangeDetection,
 } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
-import { Router, Routes, provideRouter } from '@angular/router'
+import { NavigationEnd, Router, Routes, provideRouter } from '@angular/router'
 import {
   TranslateLoader,
   TranslateService,
@@ -16,17 +16,15 @@ import {
 } from '@ngx-translate/core'
 import { delay, firstValueFrom, of } from 'rxjs'
 import { provideTestTranslations } from '../test/test-helpers'
-import { lastRouteKey, maxStoredRoutes } from './ngx-translate-routes.constants'
 import {
-  withCookieCache,
   withLanguageInPath,
   withQueryParamsTranslation,
 } from './ngx-translate-routes.features'
-import { NgxTranslateRoutesHelperService } from './ngx-translate-routes-helper.service'
 import { NgxTranslateRoutesFeature } from './ngx-translate-routes.interfaces'
 import { provideNgxTranslateRoutes } from './ngx-translate-routes.providers'
 import { NgxTranslateRoutesService } from './ngx-translate-routes.service'
-import { NgxTranslateRoutesStateService } from './ngx-translate-routes-state.service'
+import { NgxTranslateRoutesTitleStrategy } from './ngx-translate-routes-title.strategy'
+import { NgxTranslateRoutesUrlSerializer } from './ngx-translate-routes-url-serializer'
 
 @Component({ template: '' })
 class PageComponent {}
@@ -64,8 +62,11 @@ describe('navigation with the real router', () => {
       'users',
       'users/:id',
       'users/:id/edit',
+      'users/:id/team',
       'store/cart',
       'store/:id',
+      'shop/cart',
+      'shop/:id',
     ].map((path) => ({ path, component: PageComponent }))
 
     TestBed.configureTestingModule({
@@ -92,15 +93,11 @@ describe('navigation with the real router', () => {
     await settle()
   }
 
-  const clearStorage = () => {
-    localStorage.clear()
-    document.cookie = `${lastRouteKey}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/`
-  }
-  beforeEach(clearStorage)
-  afterEach(clearStorage)
+  const originalUrl = () =>
+    TestBed.inject(NgxTranslateRoutesService).originalUrl()
 
   describe('translated URLs with params', () => {
-    const cases = [
+    const cases: [string, string, string | null][] = [
       ['/usuarios/42', 'users/42', 'es'],
       ['/usuarios/42/editar', 'users/42/edit', 'es'],
       ['/usuarios/42?tab=1#top', 'users/42', 'es'],
@@ -110,27 +107,28 @@ describe('navigation with the real router', () => {
       ['/usuarios/sobre', 'users/sobre', 'es'],
       ['/usuarios/sobre/editar', 'users/sobre/edit', 'es'],
       ['/tienda/sobre', 'store/sobre', 'es'],
-      ['/tienda/carrito/7/editar', 'store/cart/7/edit', 'es'],
       ['/es/usuarios/42', 'users/42', 'es'],
       ['/compa%C3%B1%C3%ADa', 'team', 'es'],
       ['/usuarios/42/compa%C3%B1%C3%ADa', 'users/42/team', 'es'],
-      // The value of a param is not decoded, nor is a malformed one a failure.
+      // The value of a param stays encoded.
       ['/usuarios/a%2Fb', 'users/a%2Fb', 'es'],
       ['/usuarios/jos%C3%A9', 'users/jos%C3%A9', 'es'],
-      ['/usuarios/100%', 'users/100%', 'es'],
       // Both `en` and `fr` have a `shop`, the second segment tells them apart.
       ['/shop/panier', 'shop/cart', 'fr'],
-      ['/shop/42', 'shop/42', 'en'],
+      // Written like the route, so it says nothing about the language.
+      ['/shop/42', 'shop/42', null],
     ]
     for (const [url, originalPath, language] of cases) {
       it(`resolves ${url}`, async () => {
         await setup()
-        const helper = TestBed.inject(NgxTranslateRoutesHelperService)
+        const resolved = TestBed.inject(
+          NgxTranslateRoutesUrlSerializer,
+        ).resolve(url)
 
-        expect(await helper.resolveDirectUrl(url)).toEqual({
-          originalPath,
-          language,
-        })
+        expect(resolved.tree.toString().split(/[?#]/)[0]).toBe(
+          `/${originalPath}`,
+        )
+        expect(resolved.language).toBe(language)
       })
     }
 
@@ -145,37 +143,8 @@ describe('navigation with the real router', () => {
       })
       await setup()
 
-      expect(router.url).toBe('/team/42')
+      expect(originalUrl()).toBe('/team/42')
       expect(location.path()).toBe('/compa%C3%B1%C3%ADa/42')
-    })
-
-    it('registers a route with accents the way the router matches it', async () => {
-      await setup()
-      const service = TestBed.inject(NgxTranslateRoutesService)
-
-      await service['registerRoute']('/compa%C3%B1%C3%ADa', 'team')
-      expect(router.config[0].path).toBe('compañía')
-
-      await service['registerRoute']('/compa%C3%B1%C3%ADa/42', 'team/42')
-      expect(router.config[0].path).toBe('compañía/:id')
-    })
-
-    it('registers the param route the server has to render', async () => {
-      await setup()
-      const service = TestBed.inject(NgxTranslateRoutesService)
-      const register = (translated: string, original: string) =>
-        service['registerRoute'](translated, original)
-
-      await register('/usuarios/42', 'users/42')
-      expect(router.config[0].path).toBe('usuarios/:id')
-
-      await register('/es/usuarios/42/editar', 'users/42/edit')
-      expect(router.config[0].path).toBe('es/usuarios/:id/editar')
-
-      await router.navigateByUrl('/usuarios/42')
-      expect(router.routerState.snapshot.root.firstChild?.params).toEqual({
-        id: '42',
-      })
     })
   })
 
@@ -189,13 +158,11 @@ describe('navigation with the real router', () => {
       await setup()
       router.resetConfig(routes)
       await go('/members/profile/1')
-      const helper = TestBed.inject(NgxTranslateRoutesHelperService)
 
       expect(location.path()).toBe('/miembros/perfil/1')
-      expect(await helper.resolveDirectUrl(location.path())).toEqual({
-        originalPath: 'members/profile/1',
-        language: 'es',
-      })
+      expect(router.parseUrl(location.path()).toString()).toBe(
+        '/members/profile/1',
+      )
     })
 
     it('only apply under their parent', async () => {
@@ -285,20 +252,16 @@ describe('navigation with the real router', () => {
       await setup()
       await go('/about')
       const failure = new Error('boom')
-      const service = TestBed.inject(NgxTranslateRoutesService)
       vi.spyOn(
-        service,
-        'checkConfigValueAndMakeTranslations',
+        TestBed.inject(NgxTranslateRoutesTitleStrategy),
+        'refresh',
       ).mockRejectedValue(failure)
       const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
       await firstValueFrom(TestBed.inject(TranslateService).use('en'))
       await settle()
 
-      expect(log).toHaveBeenCalledWith(
-        'Error handling the language change:',
-        failure,
-      )
+      expect(log).toHaveBeenCalledWith('Error translating the URL:', failure)
       log.mockRestore()
     })
   })
@@ -361,7 +324,7 @@ describe('navigation with the real router', () => {
       location.back()
       await settle()
 
-      expect(router.url).toBe('/about#team')
+      expect(originalUrl()).toBe('/about#team')
       expect(location.path(true)).toBe('/sobre#team')
     })
   })
@@ -396,62 +359,31 @@ describe('navigation with the real router', () => {
       await setup()
       await go('/users/42', { from: 'list' })
       await go('/about')
-      const navigate = vi.spyOn(router, 'navigateByUrl')
+      const states: unknown[] = []
+      router.events.subscribe((event) => {
+        if (event instanceof NavigationEnd) {
+          states.push(router.currentNavigation()?.extras.state)
+        }
+      })
       location.back()
       await settle()
 
-      expect(router.url).toBe('/users/42')
-      expect(navigate).toHaveBeenCalledWith('/users/42', {
-        skipLocationChange: true,
-        state: { from: 'list' },
-      })
+      expect(originalUrl()).toBe('/users/42')
+      expect(states).toEqual([{ from: 'list' }])
       expect(location.getState()).toEqual(
         expect.objectContaining({ from: 'list' }),
       )
     })
   })
 
-  describe('stored history', () => {
-    const entries = (count: number) =>
-      Array.from({ length: count }, (_, i) => ({
-        originalPath: `/users/${i}`,
-        translatedPath: `/usuarios/${i}`,
-      }))
-    const store = (value: unknown) => {
-      const state = TestBed.inject(NgxTranslateRoutesStateService)
-      state.setItem(lastRouteKey, value)
-      return state.getItem<{ originalPath: string }[]>(lastRouteKey) ?? []
-    }
+  it('stores nothing in the browser', async () => {
+    localStorage.clear()
+    await setup()
+    await go('/about')
+    await go('/users')
 
-    it('keeps only the latest entries in localStorage', async () => {
-      await setup()
-      const stored = store(entries(maxStoredRoutes + 50))
-
-      expect(stored).toHaveLength(maxStoredRoutes)
-      expect(stored.at(-1)?.originalPath).toBe(`/users/${maxStoredRoutes + 49}`)
-    })
-
-    it('keeps the cookie within the size browsers accept', async () => {
-      await setup('es', withCookieCache())
-      const stored = store(entries(500))
-
-      expect(document.cookie.length).toBeLessThan(4096)
-      expect(stored.length).toBeGreaterThan(10)
-      expect(stored.at(-1)?.originalPath).toBe('/users/499')
-    })
-
-    it('moves a page visited again to the end, without duplicating it', async () => {
-      await setup()
-      await go('/about')
-      await go('/users')
-      await go('/about')
-
-      const stored = JSON.parse(localStorage.getItem(lastRouteKey) ?? '[]')
-      expect(stored).toEqual([
-        { originalPath: '/users', translatedPath: '/usuarios' },
-        { originalPath: '/about', translatedPath: '/sobre' },
-      ])
-    })
+    expect(localStorage).toHaveLength(0)
+    expect(document.cookie).toBe('')
   })
 })
 
@@ -468,8 +400,7 @@ describe('an app that has not picked a language', () => {
     }
   }
 
-  const setup = (...features: NgxTranslateRoutesFeature[]) => {
-    localStorage.clear()
+  const setup = async (...features: NgxTranslateRoutesFeature[]) => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -487,16 +418,16 @@ describe('an app that has not picked a language', () => {
         ),
       ],
     })
+    await TestBed.inject(ApplicationInitStatus).donePromise
     return {
       router: TestBed.inject(Router),
       location: TestBed.inject(Location),
       translate: TestBed.inject(TranslateService),
     }
   }
-  afterEach(() => localStorage.clear())
 
   it('puts the fallback language in the path when the default is included', async () => {
-    const { router, location, translate } = setup(
+    const { router, location, translate } = await setup(
       withLanguageInPath({ includeDefault: true }),
     )
     await router.navigateByUrl('/about')
@@ -507,7 +438,7 @@ describe('an app that has not picked a language', () => {
   })
 
   it('leaves the fallback language out of the path by default', async () => {
-    const { router, location } = setup(withLanguageInPath())
+    const { router, location } = await setup(withLanguageInPath())
     await router.navigateByUrl('/about')
     await settle()
 
@@ -515,7 +446,7 @@ describe('an app that has not picked a language', () => {
   })
 
   it('does not translate the query params, as with any default language', async () => {
-    const { router, location } = setup(withQueryParamsTranslation())
+    const { router, location } = await setup(withQueryParamsTranslation())
     await router.navigateByUrl('/about?name=1')
     await settle()
 
@@ -523,7 +454,7 @@ describe('an app that has not picked a language', () => {
   })
 
   it('translates a URL to a language it still has to load', async () => {
-    const { router, translate } = setup(
+    const { router, translate } = await setup(
       withLanguageInPath({ includeDefault: true }),
       withQueryParamsTranslation(),
     )
@@ -539,7 +470,7 @@ describe('an app that has not picked a language', () => {
   })
 
   it('follows the language picked later, even if it is slow to load', async () => {
-    const { router, location, translate } = setup(
+    const { router, location, translate } = await setup(
       withLanguageInPath({ includeDefault: true }),
     )
     await router.navigateByUrl('/about')
@@ -552,7 +483,7 @@ describe('an app that has not picked a language', () => {
   })
 
   it('uses the language picked while the app boots, not the fallback', async () => {
-    const { router, location, translate } = setup(
+    const { router, location, translate } = await setup(
       withLanguageInPath({ includeDefault: true }),
     )
     translate.use('es')

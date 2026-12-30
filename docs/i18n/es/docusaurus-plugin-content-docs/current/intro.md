@@ -22,7 +22,7 @@ import LiveDemo from '@site/src/components/LiveDemo'
 - ✅ **Soporte SSR** — compatible con `@angular/ssr`
 - ✅ **Traducción de query params** — traduce los nombres de parámetros de consulta
 - ✅ **Estrategias personalizadas** — sobreescribe la lógica de traducción por ruta
-- ✅ **Múltiples estrategias de caché** — localStorage o cookies
+- ✅ **Links reales** — `routerLink` tiene la URL traducida en su `href`
 - ✅ **Un solo provider** — `provideNgxTranslateRoutes()` más funciones `withX()` que el bundler puede descartar
 
 ## Ejemplos en Vivo
@@ -35,14 +35,13 @@ El showcase funciona en dos modos con el mismo código: con SSR y solo cliente. 
 
 ## Cómo Funciona
 
-La librería se conecta al router de Angular. Después de cada navegación busca los segmentos del path de la ruta en tus archivos de traducción de `@ngx-translate` y actualiza la URL sin disparar una nueva navegación. Los títulos pasan por un `TitleStrategy`, que el propio router invoca.
+La librería le da al router de Angular su propio `UrlSerializer`, la pieza que convierte una URL en una ruta y al revés. El router sigue trabajando con las rutas que escribiste, y cada URL que lee o escribe se traduce con tus archivos de `@ngx-translate`. Los títulos pasan por un `TitleStrategy`, que el propio router invoca.
 
 ```
-El usuario navega a /about   (ruta: title: 'about')
-    ├─▶ TitleStrategy lee title = 'about'
-    │    └─▶ Traduce titles.about → 'Sobre Nosotros'  (document.title)
-    └─▶ NavigationEnd se dispara
-         └─▶ Traduce la ruta      → '/sobreNosotros'  (location.replaceState)
+Se abre /es/sobreNosotros, o se hace clic en routerLink="/about"
+    ├─▶ UrlSerializer lee     /es/sobreNosotros → /about   (la ruta que busca el router)
+    ├─▶ UrlSerializer escribe /about → /es/sobreNosotros   (barra de direcciones y links)
+    └─▶ TitleStrategy traduce titles.about → 'Sobre Nosotros'   (document.title)
 ```
 
 ## Compatibilidad

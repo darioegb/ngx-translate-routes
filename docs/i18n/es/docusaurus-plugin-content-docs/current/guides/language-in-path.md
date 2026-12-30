@@ -39,6 +39,25 @@ Solo se lee como idioma un primer segmento que esté en `availableLanguages`, in
 
 Un enlace compartido o una pestaña nueva, como `/es/sobreNosotros`, se resuelve a partir de las traducciones cargadas, así que llega a la ruta correcta sin necesidad de estado guardado.
 
+## Links
+
+:::info
+Los links tienen la URL traducida desde **v5.0.0**.
+:::
+
+Escribe tus links con la ruta original. Su `href` es la URL traducida, y se actualiza con el idioma:
+
+```html
+<a routerLink="/about">Nosotros</a>
+<!-- <a href="/es/sobreNosotros">Nosotros</a> -->
+```
+
+Así los buscadores pueden seguirlos, y se pueden copiar o abrir en otra pestaña.
+
+## Muchos idiomas
+
+El router solo tiene tus rutas originales, sin importar cuántos idiomas haya. Lo que crece son los archivos de traducción por cargar: con el idioma en la URL solo hace falta ese, y sin él una URL traducida que se abre directamente se busca en todos. Con muchos idiomas, o si dos traducen una ruta de la misma forma, usa `withLanguageInPath({ includeDefault: true })`.
+
 ## Links a otros idiomas
 
 :::info
@@ -56,7 +75,7 @@ urlEnEspanol = this.translateRoutes.translateUrl(this.router.url, 'es') // Promi
 
 Conserva la query string y el fragment, y también acepta una URL ya traducida. Falla con un idioma que no está en `availableLanguages`. Si la app se sirve bajo una sub-ruta, pasa el resultado por `Location.prepareExternalUrl()` antes de usarlo como `href`.
 
-Los hijos de una ruta lazy solo se conocen para la página actual. En otras URLs lazy, un valor de parámetro que coincide con una clave se traduce.
+Los hijos de un NgModule lazy solo se conocen cuando el router lo cargó. Hasta entonces, un valor de parámetro que coincide con una traducción se traduce.
 
 ## Rutas hijas
 
@@ -96,5 +115,5 @@ export class AppComponent implements OnInit {
 ```
 
 :::info Navegación con el botón Atrás
-Cuando el usuario presiona Atrás en el navegador, la librería mapea automáticamente la URL traducida de vuelta al path original del router de Angular.
+Cuando el usuario presiona Atrás en el navegador, el router lee la URL traducida y abre su ruta. Si esa página estaba en otro idioma, también cambia el idioma. No se guarda nada en el navegador.
 :::

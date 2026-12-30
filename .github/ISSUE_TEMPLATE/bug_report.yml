@@ -22,7 +22,7 @@ body:
       label: How is the library configured?
       options:
         - 'provideNgxTranslateRoutes() (client-side only)'
-        - 'provideNgxTranslateRoutes() with withSsr() (SSR)'
+        - 'provideNgxTranslateRoutes() with SSR'
         - 'v3 or earlier (NgxTranslateRoutesModule or provideNgxTranslateRoutesSsr)'
     validations:
       required: true

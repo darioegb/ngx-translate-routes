@@ -1,7 +1,7 @@
 ---
 id: v3-to-v4
 title: Migración a v4
-sidebar_position: 0
+sidebar_position: 1
 ---
 
 # Migrando de v3 a v4

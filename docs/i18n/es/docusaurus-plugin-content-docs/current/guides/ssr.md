@@ -6,11 +6,11 @@ sidebar_position: 2
 
 # Server-Side Rendering (SSR)
 
-NgxTranslateRoutes es compatible con `@angular/ssr`. Agrega al provider la función `withSsr()` del entry point `ngx-translate-routes/ssr`, para que el servidor también traduzca las rutas.
+NgxTranslateRoutes es compatible con `@angular/ssr`. No hay nada que activar: el mismo provider traduce las rutas en el navegador y en el servidor.
 
 ## app.config.ts (compartido)
 
-`withSsr()` funciona tanto en el navegador como en el servidor, así que colócala en la configuración compartida, no en `app.config.server.ts`:
+Coloca el provider en la configuración compartida, no en `app.config.server.ts`:
 
 ```typescript title="app.config.ts"
 import { ApplicationConfig } from '@angular/core'
@@ -23,8 +23,6 @@ import {
   provideNgxTranslateRoutes,
   withLanguageInPath,
 } from 'ngx-translate-routes'
-// highlight-next-line
-import { withSsr } from 'ngx-translate-routes/ssr'
 import { routes } from './app.routes'
 
 export const appConfig: ApplicationConfig = {
@@ -42,8 +40,6 @@ export const appConfig: ApplicationConfig = {
     provideNgxTranslateRoutes(
       { availableLanguages: ['en', 'es'] },
       withLanguageInPath(),
-      // highlight-next-line
-      withSsr(),
     ),
   ],
 }
@@ -65,21 +61,15 @@ const serverConfig: ApplicationConfig = {
 export const config = mergeApplicationConfig(appConfig, serverConfig)
 ```
 
-## Cómo Funciona la Detección de Rutas en SSR
+## Cómo funciona
 
-En el servidor, Angular recibe una URL ya traducida (p.ej. `/es/sobreNosotros`). La librería:
+En el servidor, Angular recibe una URL ya traducida, como `/es/sobreNosotros`. Antes de que el router la lea, la librería:
 
-1. Recorre `availableLanguages` buscando una coincidencia de traducción en la clave `routes`
-2. Encuentra el path original de Angular (`about`)
-3. Registra una ruta de redirección: `/es/sobreNosotros` → `about`
-4. Angular renderiza el componente correcto
+1. Toma el idioma del prefijo (`es`) y carga sus traducciones. Sin prefijo, busca la URL en todos los `availableLanguages`.
+2. Encuentra la ruta original (`/about`), que es la que el router renderiza.
 
-El título de la página lo pone el mismo `TitleStrategy` que en el navegador, así que el servidor lo renderiza ya traducido. Mira [Títulos de página](titles).
+Los links de la página también se envían traducidos: `routerLink="/about"` tiene `href="/es/sobreNosotros"` en el HTML. El título lo pone el mismo `TitleStrategy` que en el navegador. Mira [Títulos de página](titles).
 
 ## Apps solo cliente
 
-Sin SSR, deja fuera `withSsr()`. El mismo `provideNgxTranslateRoutes(...)` funciona sin servidor y sin hidratación.
-
-## Hidratación
-
-`provideClientHydration()` debe estar incluido en la configuración del navegador para que `TransferState` de Angular funcione correctamente en el traspaso SSR→navegador.
+El mismo `provideNgxTranslateRoutes(...)` funciona sin servidor y sin hidratación.

@@ -6,10 +6,7 @@ import {
 import { NgxTranslateRoutesSeoLinksService } from './ngx-translate-routes-seo-links.service'
 import { NGX_TRANSLATE_ROUTES_SEO_LINKS } from './ngx-translate-routes.token'
 
-/**
- * Builds a feature for `provideNgxTranslateRoutes()`. The built-in `withX()` functions use it,
- * and so does the `ngx-translate-routes/ssr` entry point.
- */
+/** Builds a feature for `provideNgxTranslateRoutes()`. The built-in `withX()` functions use it. */
 export function makeNgxTranslateRoutesFeature(
   kind: string,
   config: Partial<NgxTranslateRoutesResolvedConfig> = {},
@@ -29,25 +26,6 @@ export function withLanguageInPath(
     enableLanguageInPath: true,
     includeDefaultLanguageInPath: options.includeDefault ?? false,
   })
-}
-
-/** Keeps the translated URL mapping in cookies instead of `localStorage`. */
-export function withCookieCache(
-  options: {
-    /** Defaults to `30`. */
-    expirationDays?: number
-    /** Defaults to `'Lax'`. */
-    sameSite?: 'Lax' | 'Strict' | 'None'
-  } = {},
-): NgxTranslateRoutesFeature {
-  const config: Partial<NgxTranslateRoutesResolvedConfig> = {
-    cacheMethod: 'cookies',
-  }
-  if (options.expirationDays !== undefined)
-    config.cookieExpirationDays = options.expirationDays
-  if (options.sameSite !== undefined) config.cookieSameSite = options.sameSite
-
-  return makeNgxTranslateRoutesFeature('CookieCache', config)
 }
 
 /** Translates query parameter names as well as the path. */

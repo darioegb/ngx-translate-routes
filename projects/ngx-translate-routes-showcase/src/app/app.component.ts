@@ -102,7 +102,7 @@ export class AppComponent implements OnInit {
     this.themeService.toggle()
   }
 
-  // ngx-translate-routes rewrites the URL + title after navigation, so read on a microtask.
+  // The title is translated right after the navigation, so wait for it.
   private trackLocation(): void {
     setTimeout(() => {
       this.currentPath.set(this.document.location.pathname)

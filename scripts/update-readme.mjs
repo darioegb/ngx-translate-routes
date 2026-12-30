@@ -6,6 +6,9 @@ const packageJson = require('../projects/ngx-translate-routes/package.json')
 const versionsConfig = require('../config/versions.json')
 
 const newVersion = packageJson.version
+// A prerelease (5.0.0-next.1) is not for everyone yet, the table only lists stable versions.
+if (newVersion.includes('-')) process.exit(0)
+
 const angularVersion = versionsConfig.angularCompatibility
 
 // README uses the short "ngx-translate" header, the docs site uses the full package name.

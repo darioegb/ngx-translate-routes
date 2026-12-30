@@ -17,7 +17,7 @@ provideNgxTranslateRoutes(
 )
 ```
 
-Only active when the current language differs from the default language.
+Only active when the current language differs from the default language. In your code the names are always the original ones: `ActivatedRoute.queryParams` has `query` for `/buscar?consulta=angular`.
 
 ## Translation File Structure
 

@@ -28,7 +28,6 @@ import { NgxTranslateRoutesService } from 'projects/ngx-translate-routes/src/pub
       <a routerLink="/plain">plain</a>
       <button (click)="use('en')">en</button>
       <button (click)="use('es')">es</button>
-      <button (click)="visitMany()">visit many</button>
       <a data-testid="english" [href]="english()">in English</a>
     </nav>
     <router-outlet />
@@ -50,13 +49,5 @@ export class AppComponent {
 
   protected use(lang: string): void {
     this.translate.use(lang)
-  }
-
-  /** More pages than the library remembers, each given time to have its URL translated. */
-  protected async visitMany(): Promise<void> {
-    for (let id = 1000; id < 1250; id++) {
-      await this.router.navigateByUrl(`/team/${id}`)
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    }
   }
 }

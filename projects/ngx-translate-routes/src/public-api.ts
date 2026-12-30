@@ -5,7 +5,6 @@
 export { provideNgxTranslateRoutes } from './lib/ngx-translate-routes.providers'
 export {
   makeNgxTranslateRoutesFeature,
-  withCookieCache,
   withLanguageInPath,
   withQueryParamsTranslation,
   withRouteTranslationStrategy,

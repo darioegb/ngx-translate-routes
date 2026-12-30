@@ -1,7 +1,7 @@
 ---
 id: v2-to-v3
 title: Migrating to v3
-sidebar_position: 1
+sidebar_position: 2
 ---
 
 # Migrating from v2 to v3

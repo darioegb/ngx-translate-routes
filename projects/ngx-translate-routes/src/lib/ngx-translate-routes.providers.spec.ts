@@ -1,35 +1,39 @@
 import { TestBed } from '@angular/core/testing'
-import { ApplicationInitStatus, PLATFORM_ID } from '@angular/core'
 import { TitleStrategy } from '@angular/router'
 import { provideNgxTranslateRoutes } from './ngx-translate-routes.providers'
 import {
-  withCookieCache,
   withLanguageInPath,
   withoutTitleTranslation,
   withQueryParamsTranslation,
   withRouteTranslationStrategy,
   withTitleTranslation,
 } from './ngx-translate-routes.features'
-import { NgxTranslateRoutesService } from './ngx-translate-routes.service'
 import { NgxTranslateRoutesTitleStrategy } from './ngx-translate-routes-title.strategy'
 import { NGX_TRANSLATE_ROUTES_CONFIG } from './ngx-translate-routes.token'
+import { provideTestTranslations } from '../test/test-helpers'
 import { DEFAULT_CONFIG } from './ngx-translate-routes.constants'
 
 function resolve(...args: Parameters<typeof provideNgxTranslateRoutes>) {
   TestBed.configureTestingModule({
-    providers: [provideNgxTranslateRoutes(...args)],
+    providers: [
+      provideTestTranslations({}),
+      provideNgxTranslateRoutes(...args),
+    ],
   })
   return TestBed.inject(NGX_TRANSLATE_ROUTES_CONFIG)
 }
 
 describe('provideNgxTranslateRoutes', () => {
-  it('should throw, naming the replacement, for options removed in v4', () => {
+  it('should throw, naming the replacement, for removed options', () => {
     expect(() =>
       provideNgxTranslateRoutes({ enableLanguageInPath: true } as never),
     ).toThrow(/enableLanguageInPath.*withLanguageInPath\(\)/)
     expect(() =>
       provideNgxTranslateRoutes({ onLanguageChange: () => {} } as never),
     ).toThrow(/languageChange\$/)
+    expect(() =>
+      provideNgxTranslateRoutes({ cacheMethod: 'cookies' } as never),
+    ).toThrow(/no longer stored/)
   })
 
   it('should merge the base config with the defaults', () => {
@@ -46,7 +50,6 @@ describe('provideNgxTranslateRoutes', () => {
     const config = resolve(
       undefined,
       withLanguageInPath({ includeDefault: true }),
-      withCookieCache({ expirationDays: 7, sameSite: 'Strict' }),
       withQueryParamsTranslation({ routeSuffix: 'r', paramsSuffix: 'p' }),
       withRouteTranslationStrategy(strategy, ['users']),
       withTitleTranslation({ keyPrefix: 'pageTitles' }),
@@ -55,9 +58,6 @@ describe('provideNgxTranslateRoutes', () => {
     expect(config).toMatchObject({
       enableLanguageInPath: true,
       includeDefaultLanguageInPath: true,
-      cacheMethod: 'cookies',
-      cookieExpirationDays: 7,
-      cookieSameSite: 'Strict',
       enableQueryParamsTranslate: true,
       routeSuffixesWithQueryParams: { route: 'r', params: 'p' },
       routeTranslationStrategy: strategy,
@@ -67,13 +67,10 @@ describe('provideNgxTranslateRoutes', () => {
   })
 
   it('should keep the defaults a feature does not set', () => {
-    const config = resolve(undefined, withCookieCache())
+    const config = resolve(undefined, withLanguageInPath())
 
-    expect(config.cookieExpirationDays).toBe(
-      DEFAULT_CONFIG.cookieExpirationDays,
-    )
-    expect(config.cookieSameSite).toBe(DEFAULT_CONFIG.cookieSameSite)
-    expect(config.enableLanguageInPath).toBe(false)
+    expect(config.includeDefaultLanguageInPath).toBe(false)
+    expect(config.enableQueryParamsTranslate).toBe(false)
   })
 
   it("should translate titles by default through Angular's TitleStrategy", () => {
@@ -91,43 +88,5 @@ describe('provideNgxTranslateRoutes', () => {
     expect(TestBed.inject(TitleStrategy)).not.toBeInstanceOf(
       NgxTranslateRoutesTitleStrategy,
     )
-  })
-
-  it('should call initForBrowser() on the browser platform', async () => {
-    const initForBrowserSpy = vi.fn().mockResolvedValue(undefined)
-    TestBed.configureTestingModule({
-      providers: [
-        provideNgxTranslateRoutes(),
-        { provide: PLATFORM_ID, useValue: 'browser' },
-        {
-          provide: NgxTranslateRoutesService,
-          useValue: { initForBrowser: initForBrowserSpy, initForSsr: vi.fn() },
-        },
-      ],
-    })
-
-    await TestBed.inject(ApplicationInitStatus).donePromise
-
-    expect(initForBrowserSpy).toHaveBeenCalled()
-  })
-
-  it('should call initForSsr() then init() on the server platform', async () => {
-    const initSpy = vi.fn()
-    const initForSsrSpy = vi.fn().mockResolvedValue(undefined)
-    TestBed.configureTestingModule({
-      providers: [
-        provideNgxTranslateRoutes(),
-        { provide: PLATFORM_ID, useValue: 'server' },
-        {
-          provide: NgxTranslateRoutesService,
-          useValue: { init: initSpy, initForSsr: initForSsrSpy },
-        },
-      ],
-    })
-
-    await TestBed.inject(ApplicationInitStatus).donePromise
-
-    expect(initForSsrSpy).toHaveBeenCalled()
-    expect(initSpy).toHaveBeenCalled()
   })
 })

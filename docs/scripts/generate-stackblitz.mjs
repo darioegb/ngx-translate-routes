@@ -57,10 +57,6 @@ files['src/app/rendering.providers.ts'] = read(
 // The showcase imports the library through its workspace path; the project uses the package.
 const WORKSPACE_IMPORTS = [
   ["'projects/ngx-translate-routes/src/public-api'", "'ngx-translate-routes'"],
-  [
-    "'projects/ngx-translate-routes/ssr/public-api'",
-    "'ngx-translate-routes/ssr'",
-  ],
 ]
 for (const [file, content] of Object.entries(files)) {
   if (!file.endsWith('.ts')) continue

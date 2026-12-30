@@ -3,7 +3,8 @@ import { DOCUMENT, Injectable, PendingTasks, inject } from '@angular/core'
 import { Router } from '@angular/router'
 import { TranslateService } from '@ngx-translate/core'
 import { NGX_TRANSLATE_ROUTES_CONFIG } from './ngx-translate-routes.token'
-import { NgxTranslateRoutesHelperService } from './ngx-translate-routes-helper.service'
+import { NgxTranslateRoutesUrlLoaderService } from './ngx-translate-routes-url-loader.service'
+import { NgxTranslateRoutesUrlSerializer } from './ngx-translate-routes-url-serializer'
 
 interface SeoLink {
   rel: 'canonical' | 'alternate'
@@ -27,7 +28,8 @@ export class NgxTranslateRoutesSeoLinksService {
   private readonly router = inject(Router)
   private readonly translate = inject(TranslateService)
   private readonly config = inject(NGX_TRANSLATE_ROUTES_CONFIG)
-  private readonly helper = inject(NgxTranslateRoutesHelperService)
+  private readonly serializer = inject(NgxTranslateRoutesUrlSerializer)
+  private readonly loader = inject(NgxTranslateRoutesUrlLoaderService)
 
   /** Only the latest request may write, a slow language must not bring back an older page. */
   private _request = 0
@@ -54,7 +56,7 @@ export class NgxTranslateRoutesSeoLinksService {
   }
 
   private async buildLinks(): Promise<SeoLink[]> {
-    const current = this.helper.currentLanguage
+    const current = this.serializer.currentLang
     if (!current || this.isUnknownPage()) return []
 
     const url = this.pageUrl()
@@ -65,7 +67,7 @@ export class NgxTranslateRoutesSeoLinksService {
           async (lang) =>
             [
               lang,
-              this.absoluteUrl(await this.helper.translateUrl(url, lang)),
+              this.absoluteUrl(await this.loader.translateUrl(url, lang)),
             ] as const,
         ),
       ),

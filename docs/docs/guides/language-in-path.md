@@ -39,6 +39,25 @@ Only a first segment that is listed in `availableLanguages` is read as a languag
 
 A shared link or a new tab, such as `/es/sobreNosotros`, is resolved from the loaded translations, so it lands on the right route without any stored state.
 
+## Links
+
+:::info
+Links have the translated URL since **v5.0.0**.
+:::
+
+Write your links with the original route. Their `href` is the translated URL, and it follows the language:
+
+```html
+<a routerLink="/about">About</a>
+<!-- <a href="/es/sobreNosotros">About</a> -->
+```
+
+So search engines can follow them, and they open in a new tab or can be copied.
+
+## Many languages
+
+The router only has your original routes, however many languages there are. What grows is the translation files to load: with the language in the URL only that one is needed, and without it a translated URL opened directly has to be looked up in all of them. With many languages, or when two of them translate a route the same way, use `withLanguageInPath({ includeDefault: true })`.
+
 ## Links to other languages
 
 :::info
@@ -56,7 +75,7 @@ spanishUrl = this.translateRoutes.translateUrl(this.router.url, 'es') // Promise
 
 It keeps the query string and the fragment, and also accepts a URL that is already translated. It rejects for a language that is not in `availableLanguages`. In an app served under a sub-path, pass the result through `Location.prepareExternalUrl()` before using it as an `href`.
 
-The children of a lazy route are only known for the current page. For other lazy URLs, a param value that matches a translation key is translated.
+The children of a lazy NgModule are only known once the router has loaded it. Until then, a param value that matches a translation is translated.
 
 ## Child routes
 
@@ -96,5 +115,5 @@ export class AppComponent implements OnInit {
 ```
 
 :::info Back navigation
-When the user presses the browser Back button, the library automatically maps the translated URL back to the Angular router's original path.
+When the user presses the browser Back button, the router reads the translated URL and opens its route. If that page was in another language, the language changes too. Nothing is stored in the browser.
 :::

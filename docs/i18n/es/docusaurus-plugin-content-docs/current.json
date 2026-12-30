@@ -1,6 +1,6 @@
 {
   "version.label": {
-    "message": "4.x (más reciente)",
+    "message": "5.x (next)",
     "description": "The label for version current"
   },
   "sidebar.docs.category.Guides": {
