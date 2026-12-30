@@ -52,6 +52,7 @@ Latest version available for each version of Angular
 
 | ngx-translate-routes | Angular      |
 | -------------------- | ------------ |
+| 4.2.1                | 21.x to 22.x |
 | 4.2.0                | 21.x to 22.x |
 | 4.1.0                | 21.x to 22.x |
 | 4.0.2                | 21.x to 22.x |

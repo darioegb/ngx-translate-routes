@@ -1,3 +1,9 @@
+## <small>4.2.1 (2026-12-30)</small>
+
+* Merge branch 'main' into fix/ssr-language-without-prefix ([813dc51](https://github.com/darioegb/ngx-translate-routes/commit/813dc51))
+* Merge pull request #100 from darioegb/fix/ssr-language-without-prefix ([8f85d02](https://github.com/darioegb/ngx-translate-routes/commit/8f85d02)), closes [#100](https://github.com/darioegb/ngx-translate-routes/issues/100)
+* fix: render on the server a translated URL without prefix in its language ([f56cb79](https://github.com/darioegb/ngx-translate-routes/commit/f56cb79))
+
 ## 4.2.0 (2026-12-30)
 
 * Merge pull request #99 from darioegb/feat/seo-links ([b003079](https://github.com/darioegb/ngx-translate-routes/commit/b003079)), closes [#99](https://github.com/darioegb/ngx-translate-routes/issues/99)
