@@ -51,6 +51,7 @@ El usuario navega a /about   (ruta: title: 'about')
 
 | ngx-translate-routes | Angular     |
 | -------------------- | ----------- |
+| 4.2.0                | 21.x a 22.x |
 | 4.1.0                | 21.x a 22.x |
 | 4.0.2                | 21.x a 22.x |
 | 4.0.1                | 21.x a 22.x |
