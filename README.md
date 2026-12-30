@@ -300,7 +300,8 @@ inject(NgxTranslateRoutesService).languageChange$.subscribe(() => {
 
 ### Links to other languages
 
-_Since 4.1.0_
+> [!NOTE]
+> `translateUrl()` is available since **v4.1.0**.
 
 `translateUrl()` gives the URL of a route in another language, without changing the current one, for example for the links of a language selector:
 
@@ -310,7 +311,8 @@ inject(NgxTranslateRoutesService).translateUrl('/about', 'es') // Promise<'/es/s
 
 ### SEO links
 
-_Since 4.2.0_
+> [!NOTE]
+> `withSeoLinks()` is available since **v4.2.0**.
 
 `withSeoLinks()` keeps the `canonical` and `hreflang` links of the current page in the `<head>`, also on the server:
 

@@ -6,7 +6,9 @@ sidebar_position: 3
 
 # Links para SEO
 
-_Desde la 4.2.0_
+:::info
+`withSeoLinks()` está disponible desde **v4.2.0**.
+:::
 
 `withSeoLinks()` mantiene en el `<head>` los links `canonical` y `hreflang` de la página actual, para que los buscadores conozcan su versión en cada idioma.
 
