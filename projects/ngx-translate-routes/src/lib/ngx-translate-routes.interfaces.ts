@@ -38,10 +38,6 @@ export interface NgxTranslateRoutesResolvedConfig {
   routeSuffixesWithQueryParams: RouteSuffixesWithQueryParams
   routesUsingStrategy: string[]
   routeTranslationStrategy?: (originalRoute: string) => string
-  cacheMethod: 'localStorage' | 'cookies'
-  cookieExpirationDays: number
-  cookieSameSite: 'Lax' | 'Strict' | 'None'
-  enableSsrRouteTranslation: boolean
   seoLinks?: SeoLinksOptions
 }
 
@@ -50,9 +46,4 @@ export interface NgxTranslateRoutesFeature {
   kind: string
   config: Partial<NgxTranslateRoutesResolvedConfig>
   providers?: Provider[]
-}
-
-export interface RoutePath {
-  originalPath: string
-  translatedPath: string
 }

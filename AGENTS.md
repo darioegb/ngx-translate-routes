@@ -6,7 +6,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) first: setup, commands, commit format an
 
 | Path                                     | What it is                                                                                           |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `projects/ngx-translate-routes`          | The library. `ssr/` is a separate entry point                                                        |
+| `projects/ngx-translate-routes`          | The library. `ssr/` is a separate entry point, deprecated and empty until v6                         |
 | `projects/ngx-translate-routes-showcase` | Demo app. It also feeds the live demo and the StackBlitz of the docs, so do not add test cases to it |
 | `projects/ngx-translate-routes-e2e`      | App made only for the browser tests. Add routes and translations for new cases here                  |
 | `docs`                                   | Docusaurus site, English and Spanish                                                                 |
@@ -19,6 +19,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) first: setup, commands, commit format an
 - On the server, async work started by a navigation needs `PendingTasks`, or the page can be sent before it ends.
 - Report errors to `onError`, or to `console.error` when it is not set. A failing translation must not stop the app from booting.
 - The value of a route param is data: never translate it, even if it reads like a translation key.
+- Every URL goes through `NgxTranslateRoutesUrlSerializer`, which the router calls synchronously. What has to be loaded first belongs in `NgxTranslateRoutesUrlLoaderService`. What it writes it must be able to read back.
+- `router.url`, guards and router events have the translated URL. Use `originalUrl` for the route.
 - Compare URL segments decoded (`compañía`), and write them encoded.
 
 ## Tests

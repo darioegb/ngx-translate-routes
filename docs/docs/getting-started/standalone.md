@@ -69,13 +69,13 @@ Everything beyond the defaults is a feature, passed after the config:
 import {
   provideNgxTranslateRoutes,
   withLanguageInPath,
-  withCookieCache,
+  withQueryParamsTranslation,
 } from 'ngx-translate-routes'
 
 provideNgxTranslateRoutes(
   { availableLanguages: ['en', 'es'] },
   withLanguageInPath({ includeDefault: true }), // /en/about, /es/sobreNosotros
-  withCookieCache({ expirationDays: 7 }),
+  withQueryParamsTranslation(),
 )
 ```
 

@@ -4,14 +4,10 @@ import {
 } from 'ngx-translate-routes'
 
 /**
- * Translates routes on the server too, so a translated URL renders on the first request.
+ * Does nothing: routes are always translated on the server.
  *
- * ```ts
- * provideNgxTranslateRoutes({ availableLanguages: ['en', 'es'] }, withSsr())
- * ```
+ * @deprecated Since v5, remove it. It will be deleted in v6, with this entry point.
  */
 export function withSsr(): NgxTranslateRoutesFeature {
-  return makeNgxTranslateRoutesFeature('Ssr', {
-    enableSsrRouteTranslation: true,
-  })
+  return makeNgxTranslateRoutesFeature('Ssr')
 }

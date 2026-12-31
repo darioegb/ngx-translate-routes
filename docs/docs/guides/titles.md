@@ -90,15 +90,3 @@ provideNgxTranslateRoutes(
 ```
 
 Angular's default strategy then sets the title. This is also the way to use your own `TitleStrategy`.
-
-## `data.title` is deprecated
-
-In v3 the key was set with `data: { title: 'about' }`. That still works in v4 when a route has no `title`, but it logs a warning once per route in development, and it will be removed in v5. If a route has both, `title` wins.
-
-```typescript
-// Before
-{ path: 'about', component: AboutComponent, data: { title: 'about' } }
-
-// After
-{ path: 'about', component: AboutComponent, title: 'about' }
-```

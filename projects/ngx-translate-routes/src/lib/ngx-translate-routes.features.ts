@@ -6,10 +6,7 @@ import {
 import { NgxTranslateRoutesSeoLinksService } from './ngx-translate-routes-seo-links.service'
 import { NGX_TRANSLATE_ROUTES_SEO_LINKS } from './ngx-translate-routes.token'
 
-/**
- * Builds a feature for `provideNgxTranslateRoutes()`. The built-in `withX()` functions use it,
- * and so does the `ngx-translate-routes/ssr` entry point.
- */
+/** Builds a feature for `provideNgxTranslateRoutes()`. The built-in `withX()` functions use it. */
 export function makeNgxTranslateRoutesFeature(
   kind: string,
   config: Partial<NgxTranslateRoutesResolvedConfig> = {},
@@ -31,23 +28,17 @@ export function withLanguageInPath(
   })
 }
 
-/** Keeps the translated URL mapping in cookies instead of `localStorage`. */
-export function withCookieCache(
-  options: {
-    /** Defaults to `30`. */
-    expirationDays?: number
-    /** Defaults to `'Lax'`. */
-    sameSite?: 'Lax' | 'Strict' | 'None'
-  } = {},
-): NgxTranslateRoutesFeature {
-  const config: Partial<NgxTranslateRoutesResolvedConfig> = {
-    cacheMethod: 'cookies',
-  }
-  if (options.expirationDays !== undefined)
-    config.cookieExpirationDays = options.expirationDays
-  if (options.sameSite !== undefined) config.cookieSameSite = options.sameSite
-
-  return makeNgxTranslateRoutesFeature('CookieCache', config)
+/**
+ * Does nothing: URLs are no longer stored, in cookies or not.
+ *
+ * @deprecated Since v5, remove it. It will be deleted in v6.
+ */
+export function withCookieCache(options?: {
+  expirationDays?: number
+  sameSite?: 'Lax' | 'Strict' | 'None'
+}): NgxTranslateRoutesFeature
+export function withCookieCache(): NgxTranslateRoutesFeature {
+  return makeNgxTranslateRoutesFeature('CookieCache')
 }
 
 /** Translates query parameter names as well as the path. */

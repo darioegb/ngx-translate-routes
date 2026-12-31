@@ -12,7 +12,7 @@ provideNgxTranslateRoutes(config?, ...features)
 
 The config holds the options every app needs. Everything optional is a **feature**, a `withX()` function passed after the config. Features you don't use are not in your bundle.
 
-What was added after 4.0.0 says since which version it is available. Everything else works in any 4.x.
+What was added in a later version says since which one it is available.
 
 ## Config
 
@@ -22,28 +22,27 @@ What was added after 4.0.0 says since which version it is available. Everything 
 | `routePrefix`        | `string`                   | `'routes'`  | Top-level key in the translation file for route paths                                                                        |
 | `onError`            | `(error: unknown) => void` | `undefined` | Called when a translation fails, instead of logging to `console.error`                                                       |
 
-Passing an option that moved to a feature throws an error that names its replacement. See the [migration guide](migration/v3-to-v4).
+Passing an option that moved to a feature throws an error that names its replacement. See the [migration guide](migration/v4-to-v5).
 
 ## Features
 
-| Feature                                                     | Import from                | What it does                                                                                    |
-| ----------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
-| `withLanguageInPath({ includeDefault })`                    | `ngx-translate-routes`     | Puts the language in the URL: `/es/sobreNosotros`. See [guide](guides/language-in-path)         |
-| `withQueryParamsTranslation({ routeSuffix, paramsSuffix })` | `ngx-translate-routes`     | Translates query parameter names. See [guide](guides/query-params)                              |
-| `withRouteTranslationStrategy(strategy, routes)`            | `ngx-translate-routes`     | Resolves the key of some routes with your own function. See [guide](guides/custom-strategy)     |
-| `withCookieCache({ expirationDays, sameSite })`             | `ngx-translate-routes`     | Keeps the translated URL history in cookies. See [guide](guides/caching)                        |
-| `withSeoLinks({ origin, queryParams })`                     | `ngx-translate-routes`     | Adds the `canonical` and `hreflang` links of the page. Since 4.2.0. See [guide](guides/seo)     |
-| `withTitleTranslation({ keyPrefix })`                       | `ngx-translate-routes`     | Changes where titles are looked up. Title translation is already on. See [guide](guides/titles) |
-| `withoutTitleTranslation()`                                 | `ngx-translate-routes`     | Leaves the page title to Angular                                                                |
-| `withSsr()`                                                 | `ngx-translate-routes/ssr` | Translates routes on the server. See [guide](guides/ssr)                                        |
+| Feature                                                     | What it does                                                                                    |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `withLanguageInPath({ includeDefault })`                    | Puts the language in the URL: `/es/sobreNosotros`. See [guide](guides/language-in-path)         |
+| `withQueryParamsTranslation({ routeSuffix, paramsSuffix })` | Translates query parameter names. See [guide](guides/query-params)                              |
+| `withRouteTranslationStrategy(strategy, routes)`            | Resolves the key of some routes with your own function. See [guide](guides/custom-strategy)     |
+| `withSeoLinks({ origin, queryParams })`                     | Adds the `canonical` and `hreflang` links of the page. Since 4.2.0. See [guide](guides/seo)     |
+| `withTitleTranslation({ keyPrefix })`                       | Changes where titles are looked up. Title translation is already on. See [guide](guides/titles) |
+| `withoutTitleTranslation()`                                 | Leaves the page title to Angular                                                                |
 
 | Feature option                           | Default                                                |
 | ---------------------------------------- | ------------------------------------------------------ |
 | `withLanguageInPath({ includeDefault })` | `includeDefault: false`                                |
 | `withQueryParamsTranslation()`           | `routeSuffix: 'root'`, `paramsSuffix: 'params'`        |
-| `withCookieCache()`                      | `expirationDays: 30`, `sameSite: 'Lax'`                |
 | `withSeoLinks()`                         | `origin`: the origin of the request, `queryParams: []` |
 | `withTitleTranslation()`                 | `keyPrefix: 'titles'`                                  |
+
+`withCookieCache()` and `withSsr()` are deprecated: they do nothing since v5 and will be deleted in v6.
 
 ## Examples
 
@@ -60,16 +59,14 @@ import {
   provideNgxTranslateRoutes,
   withLanguageInPath,
   withQueryParamsTranslation,
-  withCookieCache,
+  withSeoLinks,
 } from 'ngx-translate-routes'
-import { withSsr } from 'ngx-translate-routes/ssr'
 
 provideNgxTranslateRoutes(
   { availableLanguages: ['en', 'es'] },
   withLanguageInPath({ includeDefault: true }),
   withQueryParamsTranslation(),
-  withCookieCache({ expirationDays: 7, sameSite: 'Strict' }),
-  withSsr(),
+  withSeoLinks({ origin: 'https://example.com' }),
 )
 ```
 
@@ -120,6 +117,30 @@ translateRoutes.languageChange$.subscribe(() => {
 `languageChange$` replaces the `onLanguageChange` callback of v3.
 :::
 
+## The original URL
+
+:::info
+`originalUrl` and `getOriginalUrl()` are available since **v4.3.0**.
+:::
+
+`router.url` is the translated URL, the one in the address bar. `NgxTranslateRoutesService` gives the one your routes are written with, which is the same in every language:
+
+```typescript
+const translateRoutes = inject(NgxTranslateRoutesService)
+
+router.url // '/es/sobreNosotros?tab=1'
+translateRoutes.originalUrl() // '/about?tab=1'
+```
+
+`originalUrl` is a signal, and is `/` until the first navigation ends. For any other URL, such as the `state.url` of a guard or the `url` of a router event, use `getOriginalUrl()`:
+
+```typescript
+export const guard: CanActivateFn = (_route, state) =>
+  inject(NgxTranslateRoutesService).getOriginalUrl(state.url) !== '/about'
+```
+
+It only knows the languages loaded so far.
+
 ## Route Properties
 
 Configure individual routes with Angular's own properties:
@@ -128,7 +149,6 @@ Configure individual routes with Angular's own properties:
 | ---------------------- | --------- | ------------------------------------------------------------------------------------------------ |
 | `title`                | `string`  | Translation key for the page title (`titles.<value>`). Shown as written if it has no translation |
 | `data.skipTranslation` | `boolean` | Skip title and route translation for this route                                                  |
-| `data.title`           | `string`  | **Deprecated.** The v3 way of naming the title key. Removed in v5                                |
 
 ```typescript
 const routes: Routes = [

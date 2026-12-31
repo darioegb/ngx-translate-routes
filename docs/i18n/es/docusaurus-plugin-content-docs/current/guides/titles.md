@@ -90,15 +90,3 @@ provideNgxTranslateRoutes(
 ```
 
 Entonces el título lo pone el `TitleStrategy` por defecto de Angular. Esta también es la forma de usar tu propio `TitleStrategy`.
-
-## `data.title` está deprecado
-
-En v3 la clave se indicaba con `data: { title: 'about' }`. Eso sigue funcionando en v4 cuando una ruta no tiene `title`, pero muestra un aviso una vez por ruta en desarrollo y se eliminará en v5. Si una ruta tiene ambos, gana `title`.
-
-```typescript
-// Antes
-{ path: 'about', component: AboutComponent, data: { title: 'about' } }
-
-// Después
-{ path: 'about', component: AboutComponent, title: 'about' }
-```

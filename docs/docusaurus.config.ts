@@ -35,7 +35,7 @@ const config: Config = {
           lastVersion: 'current',
           versions: {
             current: {
-              label: '4.x (latest)',
+              label: '5.x (next)',
               badge: true,
             },
             '3.x': {

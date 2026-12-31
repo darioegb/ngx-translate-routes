@@ -2,12 +2,10 @@ import {
   EnvironmentProviders,
   inject,
   makeEnvironmentProviders,
-  PLATFORM_ID,
   Provider,
   provideAppInitializer,
 } from '@angular/core'
-import { TitleStrategy } from '@angular/router'
-import { isPlatformBrowser, isPlatformServer } from '@angular/common'
+import { TitleStrategy, UrlSerializer } from '@angular/router'
 import { NGX_TRANSLATE_ROUTES_CONFIG } from './ngx-translate-routes.token'
 import {
   NgxTranslateRoutesConfig,
@@ -16,9 +14,11 @@ import {
 } from './ngx-translate-routes.interfaces'
 import { NgxTranslateRoutesService } from './ngx-translate-routes.service'
 import { NgxTranslateRoutesTitleStrategy } from './ngx-translate-routes-title.strategy'
+import { NgxTranslateRoutesUrlLoaderService } from './ngx-translate-routes-url-loader.service'
+import { NgxTranslateRoutesUrlSerializer } from './ngx-translate-routes-url-serializer'
 import { DEFAULT_CONFIG } from './ngx-translate-routes.constants'
 
-/** v3 options and the `withX()` feature that replaced them. */
+/** Options of older versions and what replaced them. */
 const MOVED_OPTIONS: Record<string, string> = {
   enableTitleTranslate: 'withoutTitleTranslation()',
   titlePrefix: 'withTitleTranslation({ keyPrefix })',
@@ -30,10 +30,10 @@ const MOVED_OPTIONS: Record<string, string> = {
     'withQueryParamsTranslation({ routeSuffix, paramsSuffix })',
   routesUsingStrategy: 'withRouteTranslationStrategy(strategy, routes)',
   routeTranslationStrategy: 'withRouteTranslationStrategy(strategy, routes)',
-  cacheMethod: 'withCookieCache()',
-  cookieExpirationDays: 'withCookieCache({ expirationDays })',
-  cookieSameSite: 'withCookieCache({ sameSite })',
-  enableSsrRouteTranslation: "withSsr() from 'ngx-translate-routes/ssr'",
+  cacheMethod: 'nothing: URLs are no longer stored',
+  cookieExpirationDays: 'nothing: URLs are no longer stored',
+  cookieSameSite: 'nothing: URLs are no longer stored',
+  enableSsrRouteTranslation: 'nothing: it always works on the server',
   onLanguageChange: 'NgxTranslateRoutesService.languageChange$',
 }
 
@@ -51,7 +51,7 @@ function assertNoRemovedOptions(config: object | undefined): void {
   if (!removed.length) return
 
   throw new Error(
-    '[ngx-translate-routes] These options were removed in v4: ' +
+    '[ngx-translate-routes] These options were removed: ' +
       removed.map((key) => `\`${key}\` (use ${MOVED_OPTIONS[key]})`).join(', '),
   )
 }
@@ -63,7 +63,7 @@ function assertNoRemovedOptions(config: object | undefined): void {
  * provideNgxTranslateRoutes(
  *   { availableLanguages: ['en', 'es'] },
  *   withLanguageInPath({ includeDefault: true }),
- *   withCookieCache(),
+ *   withQueryParamsTranslation(),
  * )
  * ```
  */
@@ -85,17 +85,10 @@ export function provideNgxTranslateRoutes(
   const providers: Array<Provider | EnvironmentProviders> = [
     { provide: NGX_TRANSLATE_ROUTES_CONFIG, useValue: resolved },
     ...features.flatMap((feature) => feature.providers ?? []),
-    provideAppInitializer(async () => {
-      const platformId = inject(PLATFORM_ID)
-      const service = inject(NgxTranslateRoutesService)
-
-      if (isPlatformBrowser(platformId)) {
-        await service.initForBrowser()
-      } else if (isPlatformServer(platformId)) {
-        await service.initForSsr()
-        service.init()
-      }
-    }),
+    NgxTranslateRoutesUrlSerializer,
+    NgxTranslateRoutesUrlLoaderService,
+    { provide: UrlSerializer, useExisting: NgxTranslateRoutesUrlSerializer },
+    provideAppInitializer(() => inject(NgxTranslateRoutesService).init()),
   ]
 
   if (resolved.enableTitleTranslate) {

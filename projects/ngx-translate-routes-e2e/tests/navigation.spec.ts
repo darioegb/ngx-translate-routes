@@ -1,7 +1,5 @@
 import { Page, expect, test as base } from '@playwright/test'
 
-const STORAGE_KEY = 'lastLocationPath'
-
 // Every test also fails on anything the app logs as an error, hydration problems included.
 const test = base.extend<{ failOnErrors: void }>({
   failOnErrors: [
@@ -300,38 +298,82 @@ test('restores the scroll position when going back', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(900)
 })
 
-for (const storage of ['localStorage', 'cookies']) {
-  test(`keeps the latest history in ${storage}`, async ({ page, context }) => {
-    if (storage === 'cookies') {
-      await page.addInitScript(() =>
-        Object.assign(globalThis, { E2E_COOKIES: true }),
-      )
-    }
-    await page.goto('/es/inicio')
-    await expectPage(page, 'home', '/es/inicio')
-    await page.getByRole('button', { name: 'visit many' }).click()
-    await expectPage(page, 'team 1249', '/es/compañía/1249')
+const hrefOf = async (page: Page, name: string) =>
+  decodeURI((await link(page, name).getAttribute('href')) ?? '')
 
-    const cookie = (await context.cookies()).find(
-      ({ name }) => name === STORAGE_KEY,
-    )
-    const inLocalStorage = await page.evaluate(
-      (key) => localStorage.getItem(key),
-      STORAGE_KEY,
-    )
-    const stored =
-      storage === 'cookies'
-        ? decodeURIComponent(cookie?.value ?? '[]')
-        : (inLocalStorage ?? '[]')
-    const entries: { originalPath: string }[] = JSON.parse(stored)
+test('links have the translated URL, and follow the language', async ({
+  page,
+}) => {
+  await page.goto('/es/inicio')
+  await expectPage(page, 'home', '/es/inicio')
+  expect(await hrefOf(page, 'team 42')).toBe('/es/compañía/42?tab=1#top')
+  expect(await hrefOf(page, 'member 1')).toBe('/es/usuarios/perfil/1')
+  expect(await hrefOf(page, 'plain')).toBe('/plain')
 
-    expect(entries.at(-1)?.originalPath).toBe('/team/1249')
-    expect(entries.length).toBeGreaterThan(10)
-    expect(entries.length).toBeLessThanOrEqual(200)
-    expect(!!cookie).toBe(storage === 'cookies')
+  await page.getByRole('button', { name: 'en', exact: true }).click()
+  await expect
+    .poll(() => hrefOf(page, 'team 42'))
+    .toBe('/en/company/42?tab=1#top')
+})
 
-    // The mapping is what takes the browser back to the right page.
-    await page.goBack()
-    await expectPage(page, 'team 1248', '/es/compañía/1248')
-  })
-}
+test('the server sends the translated links', async ({ request }, {
+  project,
+}) => {
+  test.skip(project.name !== 'ssr', 'there is no server render')
+  const html = await (await request.get('/es/inicio')).text()
+  expect(decodeURI(html.match(/href="([^"]*)"[^>]*>team 7</)![1])).toBe(
+    '/es/compañía/7',
+  )
+})
+
+test('a link opens in a new tab', async ({ page, context }) => {
+  await page.goto('/es/inicio')
+  await expectPage(page, 'home', '/es/inicio')
+  const opened = context.waitForEvent('page')
+  await link(page, 'member 1').click({ modifiers: ['ControlOrMeta'] })
+  const tab = await opened
+  await expectPage(tab, 'member 1', '/es/usuarios/perfil/1')
+})
+
+test('goes back after a reload, with nothing stored', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/es/inicio')
+  await link(page, 'team 7').click()
+  await expectPage(page, 'team 7', '/es/compañía/7')
+  await link(page, 'member 1').click()
+  await expectPage(page, 'member 1', '/es/usuarios/perfil/1')
+  await page.reload()
+  await expectPage(page, 'member 1', '/es/usuarios/perfil/1')
+  await page.goBack()
+  await expectPage(page, 'team 7', '/es/compañía/7')
+  await page.goBack()
+  await expectPage(page, 'home', '/es/inicio')
+
+  expect(await page.evaluate(() => localStorage.length)).toBe(0)
+  expect(await context.cookies()).toEqual([])
+})
+
+test('goes back to a language that is not loaded since the reload', async ({
+  page,
+}) => {
+  await page.goto(encodeURI('/es/inicio'))
+  await link(page, 'team 7').click()
+  await expectPage(page, 'team 7', '/es/compañía/7')
+  await link(page, 'member 1').click()
+  await page.getByRole('button', { name: 'en', exact: true }).click()
+  await expectPage(page, 'member 1', '/en/users/profile/1')
+  await page.reload()
+  await expectPage(page, 'member 1', '/en/users/profile/1')
+  await page.goBack()
+  await expectPage(page, 'team 7', '/es/compañía/7')
+  await expect(page).toHaveTitle('Equipo 7')
+})
+
+test('a param of a lazy route that reads like a translation', async ({
+  page,
+}) => {
+  await page.goto('/es/usuarios/perfil/inicio')
+  await expectPage(page, 'member inicio', '/es/usuarios/perfil/inicio')
+})

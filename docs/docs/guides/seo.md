@@ -19,7 +19,6 @@ provideNgxTranslateRoutes(
   { availableLanguages: ['en', 'es'] },
   withLanguageInPath({ includeDefault: true }),
   withSeoLinks({ origin: 'https://example.com' }),
-  withSsr(),
 )
 ```
 
@@ -59,6 +58,6 @@ withSeoLinks({ origin: 'https://example.com', queryParams: ['page'] })
 
 - **Use a URL per language.** Combine it with `withLanguageInPath()`. Without it, a route with the same translation in two languages gives both the same URL.
 - **Every language is loaded.** The links need the route translations of all of `availableLanguages`, so their files are requested on the first page.
-- **Use SSR.** With [`withSsr()`](ssr) the links are in the HTML the server sends. Without it, only crawlers that run JavaScript see them.
+- **Use SSR.** With [SSR](ssr) the links are in the HTML the server sends. Without it, only crawlers that run JavaScript see them.
 - **It owns these links.** A `canonical` or `hreflang` link you wrote in `index.html` is replaced.
 - A route with `skipTranslation` only gets the `canonical`, and the `**` route gets no links.

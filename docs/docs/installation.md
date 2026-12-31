@@ -8,10 +8,10 @@ sidebar_position: 2
 
 ## Requirements
 
-- Angular **21+**
+- Angular **22+**
 - `@ngx-translate/core` **18+**
 
-On an older Angular or ngx-translate, stay on [version 3](/3.x/installation).
+On Angular 21, install version 4: `ngx-translate-routes@4`. On an older Angular or ngx-translate, use [version 3](/3.x/installation).
 
 ## Install
 
@@ -100,7 +100,3 @@ export const routes: Routes = [
 ```
 
 See [Page Titles](guides/titles) for dynamic titles and how the lookup works.
-
-:::warning `data.title` is deprecated
-The v3 way, `data: { title: 'about' }`, still works in v4 but logs a warning in development and will be removed in v5.
-:::

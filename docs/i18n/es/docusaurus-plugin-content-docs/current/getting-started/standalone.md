@@ -69,13 +69,13 @@ Todo lo que va más allá de lo predeterminado es una función `withX()`, que se
 import {
   provideNgxTranslateRoutes,
   withLanguageInPath,
-  withCookieCache,
+  withQueryParamsTranslation,
 } from 'ngx-translate-routes'
 
 provideNgxTranslateRoutes(
   { availableLanguages: ['en', 'es'] },
   withLanguageInPath({ includeDefault: true }), // /en/about, /es/sobreNosotros
-  withCookieCache({ expirationDays: 7 }),
+  withQueryParamsTranslation(),
 )
 ```
 

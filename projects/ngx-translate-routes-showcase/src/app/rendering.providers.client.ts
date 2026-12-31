@@ -6,7 +6,7 @@ import {
 } from './translate-routes.config'
 
 /**
- * Client-only build (`-c client`): no server, no hydration, and no `withSsr()`.
+ * Client-only build (`-c client`): no server and no hydration.
  * Replaces `rendering.providers.ts`.
  */
 export const renderingProviders = [

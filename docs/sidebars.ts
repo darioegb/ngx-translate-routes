@@ -16,13 +16,12 @@ const sidebars: SidebarsConfig = {
         'guides/seo',
         'guides/query-params',
         'guides/custom-strategy',
-        'guides/caching',
       ],
     },
     {
       type: 'category',
       label: 'Migration',
-      items: ['migration/v3-to-v4', 'migration/v2-to-v3'],
+      items: ['migration/v4-to-v5', 'migration/v3-to-v4', 'migration/v2-to-v3'],
     },
   ],
 }
