@@ -335,6 +335,20 @@ provideNgxTranslateRoutes(
 )
 ```
 
+### The original URL
+
+> [!NOTE]
+> `originalUrl` and `getOriginalUrl()` are available since **v4.3.0**.
+
+To know the URL your routes are written with, the same in every language, use these instead of comparing `router.url` with text. In v5 `router.url` will be the translated URL:
+
+```typescript
+const translateRoutes = inject(NgxTranslateRoutesService)
+
+translateRoutes.originalUrl() // a signal: '/about' on /es/sobreNosotros
+translateRoutes.getOriginalUrl(state.url) // for the URL of a guard or a router event
+```
+
 ## Language in Path
 
 To add the language as part of the route path, use `withLanguageInPath`:

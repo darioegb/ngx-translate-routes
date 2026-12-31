@@ -172,15 +172,20 @@ export class NgxTranslateRoutesHelperService {
     url: string,
     onlyLanguage?: string,
   ): Promise<string | undefined> {
-    const segments = this.parseUrlSegments(url)
-    if (!segments.length) return undefined
+    if (!this.parseUrlSegments(url).length) return undefined
 
-    const routePrefix = this.config.routePrefix || 'routes'
     const languages = onlyLanguage
       ? [onlyLanguage]
       : this.getAvailableLanguages()
 
     await this.loadMissingTranslations(languages)
+    return this.findLanguage(url, languages)
+  }
+
+  /** The language a URL is translated to, among the given ones that are already loaded. */
+  private findLanguage(url: string, languages: string[]): string | undefined {
+    const segments = this.parseUrlSegments(url)
+    const routePrefix = this.config.routePrefix || 'routes'
 
     const matches = languages.flatMap((lang) => {
       const translations = this.getRouteTranslations(lang, routePrefix)
@@ -307,8 +312,14 @@ export class NgxTranslateRoutesHelperService {
     onlyLanguage?: string,
   ): Promise<{ originalPath: string; language: string } | null> {
     const language = await this.detectLanguageFromUrl(url, onlyLanguage)
-    if (!language) return null
+    return language ? this.originalRoute(url, language) : null
+  }
 
+  /** Undoes the translation of a URL. The language has to be loaded. */
+  private originalRoute(
+    url: string,
+    language: string,
+  ): { originalPath: string; language: string } | null {
     const routePrefix = this.config.routePrefix || 'routes'
     const match = this.matchSegments(
       this.getRouteTranslations(language, routePrefix) ?? {},
@@ -501,6 +512,61 @@ export class NgxTranslateRoutesHelperService {
         fragment,
       })
       .toString()
+  }
+
+  /**
+   * The opposite of `translateUrl()`. It cannot wait for a translation, so it only knows the
+   * languages loaded so far. A path with no translation is kept, without its language.
+   */
+  getOriginalUrl(url: string): string {
+    const path = url.split(/[?#]/)[0]
+    const { language: prefix, rest } = this.splitLanguage(path)
+    const first = decodeSegment(rest.split('/')[1] ?? '')
+
+    let resolved: ReturnType<typeof this.originalRoute> = null
+    if (first && (prefix || !this.isKnownRoute(first))) {
+      const language = this.findLanguage(
+        rest,
+        prefix ? [prefix] : this.getAvailableLanguages(),
+      )
+      resolved = language ? this.originalRoute(rest, language) : null
+    }
+
+    const original = resolved?.originalPath ?? rest
+    const urlTree = this.router.parseUrl(
+      `/${original.replace(/^\//, '')}${url.slice(path.length)}`,
+    )
+    urlTree.queryParams = this.originalQueryParams(
+      urlTree,
+      resolved?.language ?? prefix ?? this.currentLang,
+    )
+    return urlTree.toString()
+  }
+
+  /** Undoes the translation of the query param names. One with no translation is kept. */
+  private originalQueryParams(urlTree: UrlTree, lang: string | null): Params {
+    const { queryParams } = urlTree
+    const paramsSuffix = this.config.routeSuffixesWithQueryParams?.params
+    const route = this.primarySegments(urlTree).at(-1)
+    if (
+      !lang ||
+      !route ||
+      !paramsSuffix ||
+      !this.shouldTranslateQueryParams(queryParams, lang)
+    ) {
+      return queryParams
+    }
+
+    const entry = this.getRouteTranslations(lang, this.config.routePrefix)?.[
+      route
+    ] as Record<string, unknown> | undefined
+    const names = Object.entries(entry?.[paramsSuffix] ?? {})
+    return Object.fromEntries(
+      Object.entries(queryParams).map(([name, value]) => [
+        names.find(([, translated]) => translated === name)?.[0] ?? name,
+        value,
+      ]),
+    )
   }
 
   private primarySegments(urlTree: UrlTree): string[] {

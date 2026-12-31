@@ -120,6 +120,34 @@ translateRoutes.languageChange$.subscribe(() => {
 `languageChange$` reemplaza al callback `onLanguageChange` de v3.
 :::
 
+## La URL original
+
+:::info
+`originalUrl` y `getOriginalUrl()` están disponibles desde **v4.3.0**.
+:::
+
+`NgxTranslateRoutesService` da la URL con la que están escritas tus rutas, que es la misma en todos los idiomas:
+
+```typescript
+const translateRoutes = inject(NgxTranslateRoutesService)
+
+// En /es/sobreNosotros?tab=1
+translateRoutes.originalUrl() // '/about?tab=1'
+```
+
+`originalUrl` es un signal, y vale `/` hasta que termina la primera navegación. Para cualquier otra URL, como el `state.url` de un guard o el `url` de un evento del router, usa `getOriginalUrl()`:
+
+```typescript
+export const guard: CanActivateFn = (_route, state) =>
+  inject(NgxTranslateRoutesService).getOriginalUrl(state.url) !== '/about'
+```
+
+Solo conoce los idiomas cargados hasta ese momento.
+
+:::tip
+Úsalas en vez de comparar `router.url` con un texto. En el navegador `router.url` es la URL original, pero en el servidor puede ser la traducida, y en v5 siempre será la traducida.
+:::
+
 ## Propiedades de Ruta
 
 Configura cada ruta con las propiedades propias de Angular:

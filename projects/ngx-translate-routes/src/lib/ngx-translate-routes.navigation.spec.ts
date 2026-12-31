@@ -6,7 +6,7 @@ import {
   provideZonelessChangeDetection,
 } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
-import { Router, Routes, provideRouter } from '@angular/router'
+import { NavigationEnd, Router, Routes, provideRouter } from '@angular/router'
 import {
   TranslateLoader,
   TranslateService,
@@ -42,6 +42,7 @@ const TRANSLATIONS = {
       members: { root: 'miembros', profile: 'perfil' },
       team: 'compañía',
       store: { root: 'tienda', cart: 'carrito' },
+      search: { root: 'buscar', params: { term: 'termino' } },
     },
   },
 }
@@ -66,6 +67,7 @@ describe('navigation with the real router', () => {
       'users/:id/edit',
       'store/cart',
       'store/:id',
+      'search',
     ].map((path) => ({ path, component: PageComponent }))
 
     TestBed.configureTestingModule({
@@ -267,6 +269,70 @@ describe('navigation with the real router', () => {
       await setup()
 
       await expect(translateUrl('/about', 'de')).rejects.toThrow('"de"')
+    })
+  })
+
+  describe('the original URL', () => {
+    const service = () => TestBed.inject(NgxTranslateRoutesService)
+    const cases = [
+      ['/es/sobre?a=1#top', '/about?a=1#top'],
+      ['/sobre', '/about'],
+      ['/about-us', '/about'],
+      ['/about', '/about'],
+      ['/es/about', '/about'],
+      ['/es', '/'],
+      ['/', '/'],
+      ['/compa%C3%B1%C3%ADa/42', '/team/42'],
+      ['/tienda/carrito', '/store/cart'],
+      ['/es/usuarios/42/editar', '/users/42/edit'],
+      // The value of a param can read like a translation.
+      ['/es/usuarios/sobre/editar', '/users/sobre/edit'],
+      ['/users/sobre', '/users/sobre'],
+      ['/nothing/here', '/nothing/here'],
+    ]
+    for (const [url, original] of cases) {
+      it(`of ${url} is ${original}`, async () => {
+        await setup()
+
+        expect(service().getOriginalUrl(url)).toBe(original)
+      })
+    }
+
+    it('has the original names of the query params', async () => {
+      await setup('es', withQueryParamsTranslation())
+      const original = (url: string) => service().getOriginalUrl(url)
+
+      expect(original('/es/buscar?termino=a&page=2')).toBe(
+        '/search?term=a&page=2',
+      )
+      // What `router.url` is after opening the one above.
+      expect(original('/search?termino=a')).toBe('/search?term=a')
+      expect(original('/search?term=a')).toBe('/search?term=a')
+      expect(original('/es/sobre?termino=a')).toBe('/about?termino=a')
+    })
+
+    it('of the current page is in a signal', async () => {
+      await setup('es', withLanguageInPath())
+      expect(service().originalUrl()).toBe('/')
+
+      await go('/users/42?a=1')
+      expect(location.path()).toBe('/es/usuarios/42?a=1')
+      expect(service().originalUrl()).toBe('/users/42?a=1')
+
+      await firstValueFrom(TestBed.inject(TranslateService).use('en'))
+      await settle()
+      expect(service().originalUrl()).toBe('/users/42?a=1')
+    })
+
+    it('is known when the navigation ends', async () => {
+      await setup()
+      const seen: string[] = []
+      router.events.subscribe((event) => {
+        if (event instanceof NavigationEnd) seen.push(service().originalUrl())
+      })
+      await go('/about')
+
+      expect(seen).toEqual(['/about'])
     })
   })
 
