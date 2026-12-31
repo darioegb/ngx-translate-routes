@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing'
 import { TitleStrategy } from '@angular/router'
 import { provideNgxTranslateRoutes } from './ngx-translate-routes.providers'
 import {
+  withCookieCache,
   withLanguageInPath,
   withoutTitleTranslation,
   withQueryParamsTranslation,
@@ -71,6 +72,15 @@ describe('provideNgxTranslateRoutes', () => {
 
     expect(config.includeDefaultLanguageInPath).toBe(false)
     expect(config.enableQueryParamsTranslate).toBe(false)
+  })
+
+  it('should still accept the deprecated withCookieCache(), with no effect', () => {
+    const config = resolve(
+      undefined,
+      withCookieCache({ expirationDays: 7, sameSite: 'Strict' }),
+    )
+
+    expect(config).toEqual(DEFAULT_CONFIG)
   })
 
   it("should translate titles by default through Angular's TitleStrategy", () => {

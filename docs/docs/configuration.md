@@ -16,11 +16,11 @@ What was added in a later version says since which one it is available.
 
 ## Config
 
-| Option | Type | Default | Description |
-| -------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `availableLanguages` | `string[]` | `['en']` | Every language the app supports. Used to recognise a language in a URL (language in path, shared links, SSR). Always set it. |
-| `routePrefix` | `string` | `'routes'` | Top-level key in the translation file for route paths |
-| `onError` | `(error: unknown) => void` | `undefined` | Called when a translation fails, instead of logging to `console.error` |
+| Option               | Type                       | Default     | Description                                                                                                                  |
+| -------------------- | -------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `availableLanguages` | `string[]`                 | `['en']`    | Every language the app supports. Used to recognise a language in a URL (language in path, shared links, SSR). Always set it. |
+| `routePrefix`        | `string`                   | `'routes'`  | Top-level key in the translation file for route paths                                                                        |
+| `onError`            | `(error: unknown) => void` | `undefined` | Called when a translation fails, instead of logging to `console.error`                                                       |
 
 Passing an option that moved to a feature throws an error that names its replacement. See the [migration guide](migration/v4-to-v5).
 
@@ -35,12 +35,14 @@ Passing an option that moved to a feature throws an error that names its replace
 | `withTitleTranslation({ keyPrefix })`                       | Changes where titles are looked up. Title translation is already on. See [guide](guides/titles) |
 | `withoutTitleTranslation()`                                 | Leaves the page title to Angular                                                                |
 
-| Feature option | Default |
-| ---------------------------------------- |
-| `withLanguageInPath({ includeDefault })` | `includeDefault: false` |
-| `withQueryParamsTranslation()` | `routeSuffix: 'root'`, `paramsSuffix: 'params'` |
-| `withSeoLinks()` | `origin`: the origin of the request, `queryParams: []` |
-| `withTitleTranslation()` | `keyPrefix: 'titles'` |
+| Feature option                           | Default                                                |
+| ---------------------------------------- | ------------------------------------------------------ |
+| `withLanguageInPath({ includeDefault })` | `includeDefault: false`                                |
+| `withQueryParamsTranslation()`           | `routeSuffix: 'root'`, `paramsSuffix: 'params'`        |
+| `withSeoLinks()`                         | `origin`: the origin of the request, `queryParams: []` |
+| `withTitleTranslation()`                 | `keyPrefix: 'titles'`                                  |
+
+`withCookieCache()` and `withSsr()` are deprecated: they do nothing since v5 and will be deleted in v6.
 
 ## Examples
 
@@ -118,7 +120,7 @@ translateRoutes.languageChange$.subscribe(() => {
 ## The original URL
 
 :::info
-`originalUrl` and `getOriginalUrl()` are available since **v5.0.0**.
+`originalUrl` and `getOriginalUrl()` are available since **v4.3.0**.
 :::
 
 `router.url` is the translated URL, the one in the address bar. `NgxTranslateRoutesService` gives the one your routes are written with, which is the same in every language:
@@ -143,10 +145,10 @@ It only knows the languages loaded so far.
 
 Configure individual routes with Angular's own properties:
 
-| Property | Type | Description |
-| ---------------------- | --------- |
-| `title` | `string` | Translation key for the page title (`titles.<value>`). Shown as written if it has no translation |
-| `data.skipTranslation` | `boolean` | Skip title and route translation for this route |
+| Property               | Type      | Description                                                                                      |
+| ---------------------- | --------- | ------------------------------------------------------------------------------------------------ |
+| `title`                | `string`  | Translation key for the page title (`titles.<value>`). Shown as written if it has no translation |
+| `data.skipTranslation` | `boolean` | Skip title and route translation for this route                                                  |
 
 ```typescript
 const routes: Routes = [

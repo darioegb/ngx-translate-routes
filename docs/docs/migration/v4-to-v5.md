@@ -11,12 +11,16 @@ v5 translates URLs inside the router instead of rewriting them after each naviga
 ## Checklist
 
 1. Update to Angular 22 or later.
-2. Remove `withCookieCache()` and `withSsr()`.
+2. Remove `withCookieCache()` and `withSsr()`. They are deprecated and do nothing, so this can wait.
 3. Replace `data: { title }` with `title` in your routes.
 4. Look for code that compares `router.url`, or the URL of a router event or guard, with text.
 
 :::warning
-Only the last step fails without an error. Search your app for `router.url`, `state.url`, `urlAfterRedirects` and `event.url`.
+The last two steps fail without an error. For the last one, search your app for `router.url`, `state.url`, `urlAfterRedirects` and `event.url`.
+:::
+
+:::tip
+Do steps 3 and 4 before you update. `title` works in v4, and `originalUrl` and `getOriginalUrl()` are there since **v4.3.0**, with the same result.
 :::
 
 ## Requirements
@@ -60,13 +64,14 @@ These need no change:
 - `router.isActive('/about', ...)`.
 - Keeping `router.url` or `state.url` to go back to it later, even in another language.
 
-## Removed features
+## Deprecated features
+
+`withCookieCache()` and `withSsr()` have no effect in v5, and will be deleted in v6 together with the `ngx-translate-routes/ssr` entry point:
 
 | v4                                          | v5                                                    |
 | ------------------------------------------- | ----------------------------------------------------- |
 | `withCookieCache()`                         | Remove it. No URL is stored, in cookies or not        |
 | `withSsr()` from `ngx-translate-routes/ssr` | Remove it. Routes are always translated on the server |
-| `data: { title: 'about' }`                  | `title: 'about'`                                      |
 
 ```typescript
 // Before (v4)
@@ -85,6 +90,18 @@ provideNgxTranslateRoutes(
 ```
 
 v4 kept the visited URLs in the browser under `lastLocationPath`, in `localStorage` or in a cookie. v5 neither reads nor deletes it.
+
+## `data.title` is removed
+
+It was deprecated in v4. Use the `title` of the route:
+
+```typescript
+// Before (v4)
+{ path: 'about', component: AboutComponent, data: { title: 'about' } }
+
+// After (v5)
+{ path: 'about', component: AboutComponent, title: 'about' }
+```
 
 ## An app with its own `UrlSerializer`
 

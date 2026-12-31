@@ -131,6 +131,8 @@ Everything else is a feature, passed after the config:
 | `withTitleTranslation({ keyPrefix })`                       | Changes where titles are looked up (`titles` by default)            |
 | `withoutTitleTranslation()`                                 | Leaves the page title to Angular                                    |
 
+`withCookieCache()` and `withSsr()` are deprecated: they do nothing since v5 and will be deleted in v6.
+
 ```typescript
 import {
   provideNgxTranslateRoutes,
@@ -316,7 +318,7 @@ provideNgxTranslateRoutes(
 ### The original URL
 
 > [!NOTE]
-> `originalUrl` and `getOriginalUrl()` are available since **v5.0.0**.
+> `originalUrl` and `getOriginalUrl()` are available since **v4.3.0**.
 
 `router.url` is the translated URL, and so are the ones in guards and router events. For the one your routes are written with, the same in every language:
 

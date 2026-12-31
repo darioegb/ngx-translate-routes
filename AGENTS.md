@@ -6,7 +6,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) first: setup, commands, commit format an
 
 | Path                                     | What it is                                                                                           |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `projects/ngx-translate-routes`          | The library                                                                                          |
+| `projects/ngx-translate-routes`          | The library. `ssr/` is a separate entry point, deprecated and empty until v6                         |
 | `projects/ngx-translate-routes-showcase` | Demo app. It also feeds the live demo and the StackBlitz of the docs, so do not add test cases to it |
 | `projects/ngx-translate-routes-e2e`      | App made only for the browser tests. Add routes and translations for new cases here                  |
 | `docs`                                   | Docusaurus site, English and Spanish                                                                 |

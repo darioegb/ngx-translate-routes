@@ -16,11 +16,11 @@ Lo que se agregó en una versión posterior indica desde cuál está disponible.
 
 ## Configuración
 
-| Opción | Tipo | Por defecto | Descripción |
-| -------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `availableLanguages` | `string[]` | `['en']` | Todos los idiomas que soporta la app. Se usa para reconocer un idioma en una URL (idioma en la URL, enlaces compartidos, SSR). Defínela siempre. |
-| `routePrefix` | `string` | `'routes'` | Clave raíz en el archivo de traducción para las rutas |
-| `onError` | `(error: unknown) => void` | `undefined` | Se llama cuando falla una traducción, en vez de loguear con `console.error` |
+| Opción               | Tipo                       | Por defecto | Descripción                                                                                                                                      |
+| -------------------- | -------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `availableLanguages` | `string[]`                 | `['en']`    | Todos los idiomas que soporta la app. Se usa para reconocer un idioma en una URL (idioma en la URL, enlaces compartidos, SSR). Defínela siempre. |
+| `routePrefix`        | `string`                   | `'routes'`  | Clave raíz en el archivo de traducción para las rutas                                                                                            |
+| `onError`            | `(error: unknown) => void` | `undefined` | Se llama cuando falla una traducción, en vez de loguear con `console.error`                                                                      |
 
 Pasar una opción que pasó a ser una función lanza un error que indica su reemplazo. Mira la [guía de migración](migration/v4-to-v5).
 
@@ -35,12 +35,14 @@ Pasar una opción que pasó a ser una función lanza un error que indica su reem
 | `withTitleTranslation({ keyPrefix })`                       | Cambia dónde se buscan los títulos. La traducción de títulos ya está activa. Mira la [guía](guides/titles) |
 | `withoutTitleTranslation()`                                 | Deja el título de la página a Angular                                                                      |
 
-| Opción de la función | Por defecto |
-| ---------------------------------------- |
-| `withLanguageInPath({ includeDefault })` | `includeDefault: false` |
-| `withQueryParamsTranslation()` | `routeSuffix: 'root'`, `paramsSuffix: 'params'` |
-| `withSeoLinks()` | `origin`: el origen de la petición, `queryParams: []` |
-| `withTitleTranslation()` | `keyPrefix: 'titles'` |
+| Opción de la función                     | Por defecto                                           |
+| ---------------------------------------- | ----------------------------------------------------- |
+| `withLanguageInPath({ includeDefault })` | `includeDefault: false`                               |
+| `withQueryParamsTranslation()`           | `routeSuffix: 'root'`, `paramsSuffix: 'params'`       |
+| `withSeoLinks()`                         | `origin`: el origen de la petición, `queryParams: []` |
+| `withTitleTranslation()`                 | `keyPrefix: 'titles'`                                 |
+
+`withCookieCache()` y `withSsr()` están obsoletas: no hacen nada desde la v5 y se eliminarán en la v6.
 
 ## Ejemplos
 
@@ -118,7 +120,7 @@ translateRoutes.languageChange$.subscribe(() => {
 ## La URL original
 
 :::info
-`originalUrl` y `getOriginalUrl()` están disponibles desde **v5.0.0**.
+`originalUrl` y `getOriginalUrl()` están disponibles desde **v4.3.0**.
 :::
 
 `router.url` es la URL traducida, la de la barra de direcciones. `NgxTranslateRoutesService` da la URL con la que escribiste tus rutas, que es la misma en todos los idiomas:
@@ -143,10 +145,10 @@ Solo conoce los idiomas cargados hasta el momento.
 
 Configura cada ruta con las propiedades propias de Angular:
 
-| Propiedad | Tipo | Descripción |
-| ---------------------- | --------- |
-| `title` | `string` | Clave de traducción del título (`titles.<valor>`). Se muestra tal cual si no tiene traducción |
-| `data.skipTranslation` | `boolean` | Omite la traducción del título y de la ruta |
+| Propiedad              | Tipo      | Descripción                                                                                   |
+| ---------------------- | --------- | --------------------------------------------------------------------------------------------- |
+| `title`                | `string`  | Clave de traducción del título (`titles.<valor>`). Se muestra tal cual si no tiene traducción |
+| `data.skipTranslation` | `boolean` | Omite la traducción del título y de la ruta                                                   |
 
 ```typescript
 const routes: Routes = [

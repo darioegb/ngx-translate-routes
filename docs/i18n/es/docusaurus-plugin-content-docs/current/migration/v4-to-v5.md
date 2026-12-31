@@ -11,12 +11,16 @@ v5 traduce las URLs dentro del router, en vez de reescribirlas después de cada 
 ## Lista de pasos
 
 1. Actualiza a Angular 22 o superior.
-2. Quita `withCookieCache()` y `withSsr()`.
+2. Quita `withCookieCache()` y `withSsr()`. Están obsoletas y no hacen nada, así que puede esperar.
 3. Reemplaza `data: { title }` por `title` en tus rutas.
 4. Busca código que compare con un texto `router.url`, o la URL de un evento del router o de un guard.
 
 :::warning
-Solo el último paso falla sin dar un error. Busca en tu app `router.url`, `state.url`, `urlAfterRedirects` y `event.url`.
+Los dos últimos pasos fallan sin dar un error. Para el último, busca en tu app `router.url`, `state.url`, `urlAfterRedirects` y `event.url`.
+:::
+
+:::tip
+Haz los pasos 3 y 4 antes de actualizar. `title` funciona en v4, y `originalUrl` y `getOriginalUrl()` están desde la **v4.3.0**, con el mismo resultado.
 :::
 
 ## Requisitos
@@ -60,13 +64,14 @@ Esto no necesita cambios:
 - `router.isActive('/about', ...)`.
 - Guardar `router.url` o `state.url` para volver más tarde, incluso en otro idioma.
 
-## Funciones eliminadas
+## Funciones obsoletas
+
+`withCookieCache()` y `withSsr()` no tienen efecto en v5, y se eliminarán en v6 junto con el entry point `ngx-translate-routes/ssr`:
 
 | v4                                        | v5                                                    |
 | ----------------------------------------- | ----------------------------------------------------- |
 | `withCookieCache()`                       | Quítala. No se guarda ninguna URL, ni en cookies      |
 | `withSsr()` de `ngx-translate-routes/ssr` | Quítala. Las rutas siempre se traducen en el servidor |
-| `data: { title: 'about' }`                | `title: 'about'`                                      |
 
 ```typescript
 // Antes (v4)
@@ -85,6 +90,18 @@ provideNgxTranslateRoutes(
 ```
 
 v4 guardaba las URLs visitadas en el navegador con el nombre `lastLocationPath`, en `localStorage` o en una cookie. v5 no lo lee ni lo borra.
+
+## `data.title` se eliminó
+
+Estaba obsoleto en v4. Usa el `title` de la ruta:
+
+```typescript
+// Antes (v4)
+{ path: 'about', component: AboutComponent, data: { title: 'about' } }
+
+// Después (v5)
+{ path: 'about', component: AboutComponent, title: 'about' }
+```
 
 ## Una app con su propio `UrlSerializer`
 

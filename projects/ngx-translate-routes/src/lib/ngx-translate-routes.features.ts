@@ -28,6 +28,19 @@ export function withLanguageInPath(
   })
 }
 
+/**
+ * Does nothing: URLs are no longer stored, in cookies or not.
+ *
+ * @deprecated Since v5, remove it. It will be deleted in v6.
+ */
+export function withCookieCache(options?: {
+  expirationDays?: number
+  sameSite?: 'Lax' | 'Strict' | 'None'
+}): NgxTranslateRoutesFeature
+export function withCookieCache(): NgxTranslateRoutesFeature {
+  return makeNgxTranslateRoutesFeature('CookieCache')
+}
+
 /** Translates query parameter names as well as the path. */
 export function withQueryParamsTranslation(
   options: {
