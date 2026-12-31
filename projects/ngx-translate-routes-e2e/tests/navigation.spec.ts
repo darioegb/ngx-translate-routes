@@ -243,6 +243,48 @@ test('translates the current URL when the language changes', async ({
   await expect(page).toHaveTitle('Equipo 42')
 })
 
+test.describe('the original URL of', () => {
+  const cases = [
+    ['/es/compañía/42?tab=1#top', '/team/42?tab=1#top'],
+    ['/compañía/42', '/team/42'],
+    ['/es/usuarios/perfil/home', '/users/profile/home'],
+    ['/es/buscar?termino=a&page=2', '/search?term=a&page=2'],
+    ['/team/42', '/team/42'],
+  ]
+  for (const [url, original] of cases) {
+    test(url, async ({ page }) => {
+      await page.goto(encodeURI(url))
+      await expect(page.getByTestId('original-url')).toHaveText(original)
+    })
+
+    test(`${url} on the server`, async ({ request }, { project }) => {
+      test.skip(project.name !== 'ssr', 'there is no server render')
+
+      const html = await (await request.get(encodeURI(url))).text()
+      // The fragment never gets to the server.
+      expect(html).toContain(
+        `data-testid="original-url">${original.split('#')[0].replace('&', '&amp;')}</output>`,
+      )
+    })
+  }
+
+  test('a page visited in the app', async ({ page }) => {
+    await page.goto('/es/inicio')
+    await expect(page.getByTestId('original-url')).toHaveText('/home')
+    await link(page, 'member 1').click()
+    await expectPage(page, 'member 1', '/es/usuarios/perfil/1')
+    await expect(page.getByTestId('original-url')).toHaveText(
+      '/users/profile/1',
+    )
+
+    await page.getByRole('button', { name: 'en', exact: true }).click()
+    await expect(page).toHaveURL(/\/en\//)
+    await expect(page.getByTestId('original-url')).toHaveText(
+      '/users/profile/1',
+    )
+  })
+})
+
 test('links to the current page in another language', async ({ page }) => {
   await page.goto(encodeURI('/es/compañía/42?tab=1#top'))
   await expectPage(page, 'team 42', '/es/compañía/42?tab=1#top')

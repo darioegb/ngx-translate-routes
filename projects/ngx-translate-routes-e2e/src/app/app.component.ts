@@ -30,6 +30,7 @@ import { NgxTranslateRoutesService } from 'projects/ngx-translate-routes/src/pub
       <button (click)="use('es')">es</button>
       <button (click)="visitMany()">visit many</button>
       <a data-testid="english" [href]="english()">in English</a>
+      <output data-testid="original-url">{{ originalUrl() }}</output>
     </nav>
     <router-outlet />
     <div style="height: 3000px"></div>
@@ -39,6 +40,8 @@ export class AppComponent {
   private readonly translate = inject(TranslateService)
   private readonly router = inject(Router)
   private readonly translateRoutes = inject(NgxTranslateRoutesService)
+
+  protected readonly originalUrl = this.translateRoutes.originalUrl
 
   /** A real link to the current page in English. */
   protected readonly english = toSignal(

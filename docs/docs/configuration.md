@@ -120,6 +120,34 @@ translateRoutes.languageChange$.subscribe(() => {
 `languageChange$` replaces the `onLanguageChange` callback of v3.
 :::
 
+## The original URL
+
+:::info
+`originalUrl` and `getOriginalUrl()` are available since **v4.3.0**.
+:::
+
+`NgxTranslateRoutesService` gives the URL your routes are written with, which is the same in every language:
+
+```typescript
+const translateRoutes = inject(NgxTranslateRoutesService)
+
+// On /es/sobreNosotros?tab=1
+translateRoutes.originalUrl() // '/about?tab=1'
+```
+
+`originalUrl` is a signal, and is `/` until the first navigation ends. For any other URL, such as the `state.url` of a guard or the `url` of a router event, use `getOriginalUrl()`:
+
+```typescript
+export const guard: CanActivateFn = (_route, state) =>
+  inject(NgxTranslateRoutesService).getOriginalUrl(state.url) !== '/about'
+```
+
+It only knows the languages loaded so far.
+
+:::tip
+Use them instead of comparing `router.url` with text. `router.url` is the original URL in the browser, but on the server it can be the translated one, and in v5 it will always be the translated one.
+:::
+
 ## Route Properties
 
 Configure individual routes with Angular's own properties:

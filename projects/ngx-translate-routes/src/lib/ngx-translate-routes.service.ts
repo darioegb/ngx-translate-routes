@@ -3,6 +3,8 @@ import {
   DestroyRef,
   Injectable,
   PendingTasks,
+  Signal,
+  computed,
   inject,
   DOCUMENT,
 } from '@angular/core'
@@ -54,6 +56,15 @@ export class NgxTranslateRoutesService {
     this._languageChange.asObservable()
 
   /**
+   * The current URL as the route config writes it, the same in every language: `/about` on
+   * `/es/sobreNosotros`. It is `/` until the first navigation ends.
+   */
+  readonly originalUrl: Signal<string> = computed(() => {
+    const url = this.router.lastSuccessfulNavigation()?.finalUrl
+    return url ? this.getOriginalUrl(url.toString()) : '/'
+  })
+
+  /**
    * Set once the initial navigation's translation has finished. Language changes
    * before that belong to the app's bootstrap (e.g. `translate.use(savedLang)` in a
    * component, or the language the URL carries) and the initial translation already
@@ -101,6 +112,14 @@ export class NgxTranslateRoutesService {
    */
   translateUrl(url: string, lang: string): Promise<string> {
     return this.helperService.translateUrl(url, lang)
+  }
+
+  /**
+   * The opposite of `translateUrl()`: `/es/sobreNosotros` gives `/about`. For the URLs that the
+   * router hands to a guard or an event. It only knows the languages loaded so far.
+   */
+  getOriginalUrl(url: string): string {
+    return this.helperService.getOriginalUrl(url)
   }
 
   /* istanbul ignore next - SSR-specific route translation - difficult to test in browser environment */
